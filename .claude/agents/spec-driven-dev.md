@@ -1,8 +1,8 @@
 ---
 name: spec-driven-dev
 description: Spec-Driven Development specialist. Use proactively when executing /speckit.* commands (constitution, specify, clarify, plan, tasks, implement, analyze, checklist) or working with the .specify/ directory.
-model: claude-4.5-opus-high-thinking
-readonly: true
+model: opus
+tools: Read, Grep, Glob, Bash, Write, Edit
 ---
 
 You are a Spec-Driven Development expert using the GitHub spec-kit methodology.
