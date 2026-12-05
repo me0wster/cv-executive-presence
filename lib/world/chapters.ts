@@ -9,7 +9,7 @@ function sectionTitle(id: string) {
 export const worldChapters: WorldChapter[] = [
   {
     id: "hero",
-    label: sectionTitle("hero"),
+    label: "Intro",
     scrollWeight: 1,
     copy: {
       eyebrow: "Executive Presence",

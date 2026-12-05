@@ -43,4 +43,10 @@ export const aboutContent = {
     "He cares deeply about building teams that are trusted, effective, and proud of what they ship. The through line across his career is consistent: create leverage, reduce friction, and help great engineers do great work.",
   ],
   tagline: "Per aspera ad astra",
+  highlights: [
+    { value: "10+", label: "Years building platforms and teams" },
+    { value: "100+", label: "Engineers supported across enterprise clients" },
+    { value: "90%", label: "Fewer support tickets via the Gen AI portal" },
+    { value: "$100K+", label: "Saved migrating key customers to AWS" },
+  ],
 };

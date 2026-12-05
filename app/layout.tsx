@@ -1,10 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Playfair_Display, Inter } from "next/font/google";
 import type React from "react";
 
 import { PHProvider } from "./providers";
-import { ThemeProvider } from "@/components/theme/theme-provider";
-import { ThemeScript } from "@/components/theme/theme-script";
 
 import "./globals.css";
 
@@ -60,10 +58,12 @@ export const metadata: Metadata = {
       "Senior Software Engineer specializing in building elegant solutions to complex problems.",
     images: ["/og-image.png"],
   },
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f9f7f4" }, // Warm cream
-    { media: "(prefers-color-scheme: dark)", color: "#1a1a1a" }, // Dark charcoal
-  ],
+};
+
+// The scroll-world experience is a single, always-light editorial palette.
+export const viewport: Viewport = {
+  themeColor: "#f9f7f4",
+  colorScheme: "light",
 };
 
 export default function RootLayout({
@@ -77,12 +77,9 @@ export default function RootLayout({
       className={`${playfair.variable} ${inter.variable}`}
       suppressHydrationWarning
     >
-      <head>
-        <ThemeScript />
-      </head>
       <body className="font-sans antialiased">
         <PHProvider>
-          <ThemeProvider>{children}</ThemeProvider>
+          {children}
         </PHProvider>
       </body>
     </html>

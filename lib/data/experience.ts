@@ -4,7 +4,7 @@ export const experienceEntries: ExperienceEntry[] = [
   {
     company: "Venue.sh",
     title: "Engineering Manager / Staff Engineer",
-    startDate: "March 2023",
+    startDate: "Mar 2023",
     location: "New York, NY",
     description:
       "Leading DevOps and Software engineering initiatives for an Internal Developer Portal product",
@@ -33,10 +33,10 @@ export const experienceEntries: ExperienceEntry[] = [
     order: 1,
   },
   {
-    company: "Adapvatist",
+    company: "Adaptavist",
     title: "Principal DevOps Consultant",
-    startDate: "April 2021",
-    endDate: "March 2023",
+    startDate: "Apr 2021",
+    endDate: "Mar 2023",
     location: "Remote",
     description:
       "Spearheaded technical solution design and project strategy for top new and existing logo clients, breaking down silos and implementing new processes to improve organizational agility",
