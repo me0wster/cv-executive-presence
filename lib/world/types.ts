@@ -1,3 +1,5 @@
+import type { SceneColors } from "@/lib/theme/themes";
+
 export type Vec3 = [number, number, number];
 
 export interface CameraWaypoint {
@@ -61,4 +63,5 @@ export interface WorldRuntimeHandles {
   render: () => void;
   setReducedMotion: (value: boolean) => void;
   setPointer: (x: number, y: number) => void;
+  setColors: (colors: SceneColors) => void;
 }

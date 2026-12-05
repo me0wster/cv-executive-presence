@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { SceneColors } from "@/lib/theme/themes";
 import { createCameraRig } from "@/lib/world/camera-rig";
 import { damp } from "@/lib/world/math";
 import { interpolateWorldState } from "@/lib/world/world-state";
@@ -8,6 +9,7 @@ import type { ScrollProgressState, WorldRuntimeHandles } from "@/lib/world/types
 export interface CreateWorldRuntimeOptions {
   canvas: HTMLCanvasElement;
   reducedMotion?: boolean;
+  colors: SceneColors;
 }
 
 const SMOOTH_EPS = 0.0008;
@@ -61,7 +63,10 @@ export function createWorldRuntime(
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(chapters[0].camera.fov, 1, 0.35, 120);
-  const world = buildWorld(scene, { particleScale: quality.particles });
+  const world = buildWorld(scene, {
+    particleScale: quality.particles,
+    colors: options.colors,
+  });
   const cameraRig = createCameraRig({
     camera,
     waypoints: chapters.map((chapter) => chapter.camera),
@@ -231,6 +236,10 @@ export function createWorldRuntime(
         cancelAnimationFrame(frame);
         frame = 0;
       }
+    },
+    setColors(colors: SceneColors) {
+      world.setColors(colors);
+      wake();
     },
     setPointer(x: number, y: number) {
       if (

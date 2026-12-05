@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { getSceneColors, getTheme } from "@/lib/theme/themes";
+import { useTheme } from "@/lib/theme/use-theme";
 import { createWorldRuntime } from "@/lib/world/create-world-runtime";
 import type { ScrollProgressState } from "@/lib/world/types";
 
@@ -21,6 +23,15 @@ export function ScrollWorldCanvas({
 }: ScrollWorldCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const runtimeRef = useRef<ReturnType<typeof createWorldRuntime> | null>(null);
+  const [theme] = useTheme();
+  const themeRef = useRef(theme);
+
+  // Recolour the live scene when the theme changes (no rebuild needed).
+  // Declared before the runtime effect so `themeRef` is current when it runs.
+  useEffect(() => {
+    themeRef.current = theme;
+    runtimeRef.current?.setColors(getSceneColors(getTheme(theme)));
+  }, [theme]);
 
   useEffect(() => {
     if (!enabled || reducedMotion || !canvasRef.current) return;
@@ -28,6 +39,7 @@ export function ScrollWorldCanvas({
     const runtime = createWorldRuntime({
       canvas: canvasRef.current,
       reducedMotion,
+      colors: getSceneColors(getTheme(themeRef.current)),
     });
     runtimeRef.current = runtime;
     progressSinkRef.current = (progress) => runtime.update(progress);

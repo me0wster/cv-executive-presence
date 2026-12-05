@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { SceneColors } from "@/lib/theme/themes";
 import type { ScrollWorldScene } from "@/lib/world/scene/types";
 
 function createPaperTexture(size = 256): THREE.CanvasTexture {
@@ -23,11 +24,12 @@ function createPaperTexture(size = 256): THREE.CanvasTexture {
 
 export interface BuildExecutivePresenceWorldOptions {
   particleScale?: number;
+  colors: SceneColors;
 }
 
 export function buildExecutivePresenceWorld(
   scene: THREE.Scene,
-  options: BuildExecutivePresenceWorldOptions = {}
+  options: BuildExecutivePresenceWorldOptions
 ): ScrollWorldScene {
   const particleScale = options.particleScale ?? 0.4;
   const root = new THREE.Group();
@@ -39,7 +41,7 @@ export function buildExecutivePresenceWorld(
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(120, 120),
     new THREE.MeshStandardMaterial({
-      color: 0xf3ece4,
+      color: options.colors.floor,
       roughness: 0.95,
       metalness: 0,
     })
@@ -50,7 +52,7 @@ export function buildExecutivePresenceWorld(
 
   const paperMat = new THREE.MeshStandardMaterial({
     map: paperTexture,
-    color: 0xffffff,
+    color: options.colors.paper,
     roughness: 0.94,
     metalness: 0,
     side: THREE.DoubleSide,
@@ -73,6 +75,16 @@ export function buildExecutivePresenceWorld(
     paperMat,
   ];
 
+  const borderMat = new THREE.MeshStandardMaterial({
+    color: options.colors.border,
+    roughness: 0.92,
+    metalness: 0.02,
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 0.28,
+  });
+  disposables.push(borderMat);
+
   frames.forEach((frame, index) => {
     const sheet = new THREE.Mesh(
       new THREE.PlaneGeometry(frame.w, frame.h),
@@ -88,25 +100,18 @@ export function buildExecutivePresenceWorld(
 
     const border = new THREE.Mesh(
       new THREE.PlaneGeometry(frame.w + 0.08, frame.h + 0.08),
-      new THREE.MeshStandardMaterial({
-        color: 0xe8dfd4,
-        roughness: 0.92,
-        metalness: 0.02,
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.28,
-      })
+      borderMat
     );
     border.position.copy(sheet.position);
     border.rotation.copy(sheet.rotation);
     border.position.z -= 0.02;
     root.add(border);
-    disposables.push(border.geometry, border.material);
+    disposables.push(border.geometry);
   });
 
   const accentGeo = new THREE.BoxGeometry(0.06, 2.4, 0.06);
   const accentMat = new THREE.MeshStandardMaterial({
-    color: 0x861b13,
+    color: options.colors.accent,
     roughness: 0.4,
     metalness: 0.1,
   });
@@ -118,14 +123,19 @@ export function buildExecutivePresenceWorld(
   });
   disposables.push(accentGeo, accentMat);
 
-  const keyLight = new THREE.DirectionalLight(0xfff8f0, 1.15);
+  const keyLight = new THREE.DirectionalLight(options.colors.keyLight, 1.15);
   keyLight.position.set(-6, 14, 8);
   keyLight.castShadow = false;
 
-  const fillLight = new THREE.HemisphereLight(0xfff5eb, 0xe8dfd4, 0.65);
-  const fog = new THREE.FogExp2(0xf5f0e8, 0.0045);
+  const fillLight = new THREE.HemisphereLight(
+    options.colors.skyLight,
+    options.colors.groundLight,
+    0.65
+  );
+  const fog = new THREE.FogExp2(options.colors.background, 0.0045);
+  const background = new THREE.Color(options.colors.background);
   scene.fog = fog;
-  scene.background = new THREE.Color(0xf5f0e8);
+  scene.background = background;
 
   const particleCount = Math.max(24, Math.round(120 * particleScale));
   const positions = new Float32Array(particleCount * 3);
@@ -140,7 +150,7 @@ export function buildExecutivePresenceWorld(
       new THREE.BufferAttribute(positions, 3)
     ),
     new THREE.PointsMaterial({
-      color: 0xd4c4b0,
+      color: options.colors.particles,
       size: 0.06,
       transparent: true,
       opacity: 0.25,
@@ -161,7 +171,7 @@ export function buildExecutivePresenceWorld(
       new THREE.BufferAttribute(wispPositions, 3)
     ),
     new THREE.PointsMaterial({
-      color: 0xf0e6d8,
+      color: options.colors.wisps,
       size: 0.1,
       transparent: true,
       opacity: 0.12,
@@ -186,6 +196,19 @@ export function buildExecutivePresenceWorld(
     fog,
     particles,
     wisps,
+    setColors(colors) {
+      (floor.material as THREE.MeshStandardMaterial).color.set(colors.floor);
+      paperMat.color.set(colors.paper);
+      borderMat.color.set(colors.border);
+      accentMat.color.set(colors.accent);
+      keyLight.color.set(colors.keyLight);
+      fillLight.color.set(colors.skyLight);
+      fillLight.groundColor.set(colors.groundLight);
+      fog.color.set(colors.background);
+      background.set(colors.background);
+      (particles.material as THREE.PointsMaterial).color.set(colors.particles);
+      (wisps.material as THREE.PointsMaterial).color.set(colors.wisps);
+    },
     dispose() {
       textures.forEach((texture) => texture.dispose());
       disposables.forEach((item) => item.dispose());

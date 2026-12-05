@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { SceneColors } from "@/lib/theme/themes";
 
 export interface ScrollWorldScene {
   root: THREE.Group;
@@ -8,5 +9,6 @@ export interface ScrollWorldScene {
   fog: THREE.FogExp2;
   particles: THREE.Points;
   wisps: THREE.Points;
+  setColors: (colors: SceneColors) => void;
   dispose: () => void;
 }

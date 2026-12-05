@@ -3,6 +3,7 @@ import { Playfair_Display, Inter } from "next/font/google";
 import type React from "react";
 
 import { PHProvider } from "./providers";
+import { buildThemeCss, buildThemeInitScript } from "@/lib/theme/themes";
 
 import "./globals.css";
 
@@ -60,7 +61,8 @@ export const metadata: Metadata = {
   },
 };
 
-// The scroll-world experience is a single, always-light editorial palette.
+// Every theme is light; the browser chrome colour is updated client-side when
+// the theme changes.
 export const viewport: Viewport = {
   themeColor: "#f9f7f4",
   colorScheme: "light",
@@ -75,8 +77,16 @@ export default function RootLayout({
     <html
       lang="en"
       className={`${playfair.variable} ${inter.variable}`}
+      data-theme="classic"
       suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: buildThemeInitScript() }} />
+        <style
+          id="world-themes"
+          dangerouslySetInnerHTML={{ __html: buildThemeCss() }}
+        />
+      </head>
       <body className="font-sans antialiased">
         <PHProvider>
           {children}

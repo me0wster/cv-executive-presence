@@ -2,7 +2,7 @@
 
 # CV – Executive Presence
 
-Single-page personal CV for Timothy Chin (timothychin.com). One scroll-driven page: a fixed Three.js "world" canvas sits behind six frosted-glass content sections (hero, about, experience, skills, projects, contact). The palette is always light: warm cream with burgundy accent, Playfair Display headings, Inter body.
+Single-page personal CV for Timothy Chin (timothychin.com). One scroll-driven page: a fixed Three.js "world" canvas sits behind six frosted-glass content sections (hero, about, experience, skills, projects, contact). Light-only palette with switchable colour themes (default: warm cream with burgundy accent); Playfair Display headings, Inter body.
 
 ## Commands
 
@@ -31,7 +31,7 @@ Package manager is pnpm. There is no test suite.
 - Chapter ids in `lib/world/chapters.ts` must match section `id`s in `WorldChapterSections.tsx`. Adding or removing a section means editing both.
 - Navigation links are real `<a href="#id">` elements with an `onClick` that smooth-scrolls. Keep them as anchors so they work without JS and with modifier-clicks.
 - Sections use `scroll-margin-top` (in `globals.css`) to clear the fixed header, and are `tabIndex={-1}` so focus can move to them after navigation.
-- Theming: `.scroll-world-root` in `globals.css` locks a light palette. There is no dark mode and no theme switcher. Use the `--world-*` variables and Tailwind tokens (`text-accent-cta`, `text-muted-foreground`).
+- Theming: six light colour themes (Classic default, plus Cherry Cola, Rosé Gold, Desert Sand, Steel Sky, Matcha Latte), chosen via `ThemeSwitcher` in the header and stored in `localStorage` (`cv-theme`). `lib/theme/themes.ts` is the single source of truth: it generates each theme's CSS variables (injected in `app/layout.tsx`), the pre-paint script that sets `<html data-theme>`, and the 3D scene colours (`runtime.setColors`). Never hardcode colours in components or `globals.css`; use the `--world-*` variables or Tailwind tokens (`text-accent-cta`, `text-muted-foreground`). Keep text tokens at WCAG AA (4.5:1) against `ink`. There is no dark mode.
 - Honour `prefers-reduced-motion`: the canvas is not rendered and animations are disabled.
 - Keep `aria-hidden` on purely decorative elements, add `sr-only` text for links that open a new tab, and keep the `world-focus` focus style on interactive elements.
 - Visual changes: take screenshots at 1440×900 and 390×844 before and after. A Chromium build is in `~/Library/Caches/ms-playwright/`.

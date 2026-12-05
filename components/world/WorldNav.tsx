@@ -1,10 +1,17 @@
 "use client";
 
+import { ThemeSwitcher } from "@/components/world/ThemeSwitcher";
 import { CloseIcon, MenuIcon } from "@/components/world/ui/icons";
 import { personInfo } from "@/lib/data/person";
 import { cn } from "@/lib/utils";
 import { worldConfig } from "@/lib/world/world-config";
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+} from "react";
 
 interface WorldNavProps {
   activeChapter: number;
@@ -15,6 +22,12 @@ export function WorldNav({ activeChapter, onNavigate }: WorldNavProps) {
   const chapters = worldConfig.chapters;
   const [isStuck, setIsStuck] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [themeOpen, setThemeOpen] = useState(false);
+  // Only one header popover open at a time.
+  const onThemeOpenChange = useCallback((open: boolean) => {
+    setThemeOpen(open);
+    if (open) setMenuOpen(false);
+  }, []);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -108,13 +121,22 @@ export function WorldNav({ activeChapter, onNavigate }: WorldNavProps) {
           })}
         </nav>
 
+        <ThemeSwitcher
+          open={themeOpen}
+          onOpenChange={onThemeOpenChange}
+          className="ml-auto lg:ml-0"
+        />
+
         <button
           ref={menuButtonRef}
           type="button"
-          className="world-focus ml-auto flex h-11 items-center gap-2 rounded-full border border-[var(--world-line)] bg-white/60 pl-4 pr-3 text-[11px] uppercase tracking-[0.2em] text-[var(--world-bone)] lg:hidden"
+          className="world-focus -ml-3 flex h-11 items-center gap-2 rounded-full border border-[var(--world-line)] bg-white/60 pl-4 pr-3 text-[11px] uppercase tracking-[0.2em] text-[var(--world-bone)] lg:hidden"
           aria-expanded={menuOpen}
           aria-controls="world-mobile-menu"
-          onClick={() => setMenuOpen((open) => !open)}
+          onClick={() => {
+            setThemeOpen(false);
+            setMenuOpen((open) => !open);
+          }}
         >
           <span>{menuOpen ? "Close" : chapters[activeChapter]?.label ?? "Menu"}</span>
           {menuOpen ? (

@@ -374,7 +374,8 @@
     color: var(--accent-cta-foreground);
   }
   .btn-primary:hover {
-    @apply bg-foreground text-background;
+    background-color: var(--world-accent-strong, var(--foreground));
+    color: var(--world-accent-fg, var(--background));
   }
 
   /* Section Container */
@@ -404,33 +405,46 @@ html.scroll-world-active {
 }
 
 .scroll-world-root {
+  /*
+   * Theme tokens. These are the "Classic" defaults; every theme (including
+   * Classic) is also emitted from lib/theme/themes.ts as
+   * :root[data-theme="…"] .scroll-world-root { … } and overrides these.
+   */
   --world-ink: #f9f7f4;
-  --world-ink-2: #f3ede6;
+  --world-surface: #fdfbf8;
   --world-bone: #2a2724;
   --world-bone-dim: #5c5650;
   --world-muted: #756d65;
-  --world-line: rgba(42, 39, 36, 0.12);
-  --world-line-soft: rgba(42, 39, 36, 0.06);
-  --world-accent: oklch(0.38 0.14 25);
-  --world-brass: oklch(0.38 0.14 25);
+  --world-accent: #861b13;
+  --world-accent-strong: #2a2724;
+  --world-accent-fg: #fafafa;
+  --world-gradient: linear-gradient(90deg, #e8dfd4, #b08a7a, #861b13, #2a2724);
+
+  /* Derived from the tokens above, so they follow the active theme. */
+  --world-line: color-mix(in srgb, var(--world-bone) 12%, transparent);
+  --world-line-soft: color-mix(in srgb, var(--world-bone) 6%, transparent);
+  --world-brass: var(--world-accent);
   --world-glass: rgba(255, 255, 255, 0.72);
   --world-pad: clamp(20px, 3.4vw, 56px);
   --world-nav-h: 84px;
 
-  /* Editorial palette — always light, always readable */
-  --background: oklch(0.9791 0 0);
-  --foreground: oklch(0.2727 0 0);
-  --primary: oklch(0.38 0.14 25);
-  --primary-foreground: oklch(0.98 0 0);
-  --muted: oklch(0.9551 0 0);
-  --muted-foreground: oklch(0.42 0 0);
-  --accent-cta: oklch(0.38 0.14 25);
-  --accent-cta-foreground: oklch(0.98 0 0);
-  --border: oklch(0.86 0 0);
+  /* Map Tailwind's semantic tokens onto the theme. */
+  --background: var(--world-ink);
+  --foreground: var(--world-bone);
+  --primary: var(--world-accent);
+  --primary-foreground: var(--world-accent-fg);
+  --muted: color-mix(in srgb, var(--world-bone) 5%, var(--world-ink));
+  --muted-foreground: var(--world-bone-dim);
+  --accent-cta: var(--world-accent);
+  --accent-cta-foreground: var(--world-accent-fg);
+  --border: color-mix(in srgb, var(--world-bone) 16%, var(--world-ink));
 
   background: var(--world-ink);
   color: var(--world-bone);
   color-scheme: light;
+  transition:
+    background-color 0.4s ease,
+    color 0.4s ease;
 }
 
 #world-vignette {
@@ -441,7 +455,7 @@ html.scroll-world-active {
   background: radial-gradient(
     125% 95% at 50% 42%,
     transparent 50%,
-    rgba(249, 247, 244, 0.45) 100%
+    color-mix(in srgb, var(--world-ink) 45%, transparent) 100%
   );
   opacity: 0.5;
 }
@@ -476,15 +490,15 @@ html.scroll-world-active {
   border-radius: 16px;
   background: linear-gradient(
     155deg,
-    rgba(253, 251, 248, 0.84) 0%,
-    rgba(249, 247, 244, 0.7) 52%,
-    rgba(249, 247, 244, 0.58) 100%
+    color-mix(in srgb, var(--world-surface) 84%, transparent) 0%,
+    color-mix(in srgb, var(--world-ink) 70%, transparent) 52%,
+    color-mix(in srgb, var(--world-ink) 58%, transparent) 100%
   );
   backdrop-filter: blur(16px) saturate(1.02);
   -webkit-backdrop-filter: blur(16px) saturate(1.02);
   border: 1px solid rgba(255, 255, 255, 0.5);
   box-shadow:
-    0 12px 40px rgba(42, 39, 36, 0.045),
+    0 12px 40px color-mix(in srgb, var(--world-bone) 4.5%, transparent),
     inset 0 1px 0 rgba(255, 255, 255, 0.65);
 }
 
@@ -509,7 +523,7 @@ html.scroll-world-active {
   background: linear-gradient(
     to bottom,
     transparent 62%,
-    rgba(249, 247, 244, 0.42) 100%
+    color-mix(in srgb, var(--world-ink) 42%, transparent) 100%
   );
   pointer-events: none;
 }
@@ -536,8 +550,8 @@ html.scroll-world-active {
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(42, 39, 36, 0.07) 18%,
-    rgba(42, 39, 36, 0.07) 82%,
+    color-mix(in srgb, var(--world-bone) 7%, transparent) 18%,
+    color-mix(in srgb, var(--world-bone) 7%, transparent) 82%,
     transparent
   );
   pointer-events: none;
@@ -615,7 +629,7 @@ html.scroll-world-active {
 }
 
 .world-nav-stuck {
-  background: rgba(249, 247, 244, 0.94);
+  background: color-mix(in srgb, var(--world-ink) 94%, transparent);
   backdrop-filter: blur(14px) saturate(1.05);
   -webkit-backdrop-filter: blur(14px) saturate(1.05);
 }
@@ -651,7 +665,7 @@ html.scroll-world-active {
 .world-skill-expert {
   border: 1px solid var(--world-accent);
   color: var(--world-accent);
-  background: rgba(134, 27, 19, 0.08);
+  background: color-mix(in srgb, var(--world-accent) 8%, transparent);
 }
 
 .world-sec {
@@ -844,7 +858,7 @@ html.scroll-world-active {
   bottom: 0;
   z-index: 1;
   height: 2px;
-  background: var(--world-accent);
+  background: var(--world-gradient);
   transform-origin: left center;
   transform: scaleX(var(--world-progress, 0));
   opacity: 0.85;
@@ -865,12 +879,12 @@ html.scroll-world-active {
 .world-nav-cta:hover,
 .world-nav-cta[aria-current="location"] {
   background: var(--world-accent);
-  color: var(--accent-cta-foreground);
+  color: var(--world-accent-fg);
 }
 
 .world-mobile-menu {
-  background: rgba(249, 247, 244, 0.98);
-  box-shadow: 0 24px 40px -24px rgba(42, 39, 36, 0.35);
+  background: color-mix(in srgb, var(--world-ink) 98%, transparent);
+  box-shadow: 0 24px 40px -24px color-mix(in srgb, var(--world-bone) 35%, transparent);
   max-height: calc(100svh - var(--world-nav-h));
   overflow-y: auto;
   animation: fadeInDown 0.25s ease-out;
@@ -909,7 +923,7 @@ html.scroll-world-active {
 .world-card:focus-within {
   border-color: color-mix(in oklch, var(--world-accent) 28%, transparent);
   background: rgba(255, 255, 255, 0.72);
-  box-shadow: 0 10px 30px -12px rgba(42, 39, 36, 0.18);
+  box-shadow: 0 10px 30px -12px color-mix(in srgb, var(--world-bone) 18%, transparent);
 }
 
 /* Makes the whole card clickable while keeping nested controls usable. */
@@ -930,7 +944,7 @@ html.scroll-world-active {
 }
 
 .world-portrait {
-  box-shadow: 0 24px 60px -28px rgba(42, 39, 36, 0.45);
+  box-shadow: 0 24px 60px -28px color-mix(in srgb, var(--world-bone) 45%, transparent);
 }
 
 /* Comfortable reading measure for long-form copy. */
@@ -943,6 +957,36 @@ html.scroll-world-active {
   .world-skip-link,
   .world-mobile-menu {
     transition: none;
+    animation: none;
+  }
+}
+
+/* Theme switcher popover. */
+.world-theme-panel {
+  z-index: 60;
+  max-height: calc(100svh - var(--world-nav-h) - 1.5rem);
+  overflow-y: auto;
+  border: 1px solid var(--world-line);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--world-surface) 98%, transparent);
+  backdrop-filter: blur(16px) saturate(1.05);
+  -webkit-backdrop-filter: blur(16px) saturate(1.05);
+  box-shadow: 0 24px 50px -20px color-mix(in srgb, var(--world-bone) 35%, transparent);
+  animation: fadeInDown 0.2s ease-out;
+}
+
+/* Smoothly cross-fade surfaces when the theme changes. */
+.world-content-surface,
+.world-card,
+.world-nav-stuck {
+  transition:
+    background 0.4s ease,
+    border-color 0.4s ease,
+    box-shadow 0.4s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .world-theme-panel {
     animation: none;
   }
 }
