@@ -62,10 +62,11 @@ export function createWorldRuntime(
   }
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(chapters[0].camera.fov, 1, 0.35, 120);
+  const camera = new THREE.PerspectiveCamera(chapters[0].camera.fov, 1, 0.35, 170);
   const world = buildWorld(scene, {
     particleScale: quality.particles,
     colors: options.colors,
+    isMobile: isMobile(),
   });
   const cameraRig = createCameraRig({
     camera,

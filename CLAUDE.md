@@ -2,7 +2,7 @@
 
 # CV – Executive Presence
 
-Single-page personal CV for Timothy Chin (timothychin.com). One scroll-driven page: a fixed Three.js "world" canvas sits behind six frosted-glass content sections (hero, about, experience, skills, projects, contact). Light-only palette with switchable colour themes (default: warm cream with burgundy accent); Playfair Display headings, Inter body.
+Single-page personal CV for Timothy Chin (timothychin.com). One scroll-driven page: a fixed Three.js "world" canvas (a stylised Manhattan flyover) sits behind six frosted-glass content sections (hero, about, experience, skills, projects, contact). Light-only palette with switchable colour themes (default: warm cream with burgundy accent); Playfair Display headings, Inter body.
 
 ## Commands
 
@@ -23,6 +23,7 @@ Package manager is pnpm. There is no test suite.
   - `ui/` – `WorldContentSurface` (glass panel), `EditorialChip`, `icons.tsx` (inline SVG icons; no icon library)
 - `lib/data/` – **all CV content** (`person.ts`, `experience.ts`, `skills.ts`, `projects.ts`). Edit copy here, not in components.
 - `lib/world/` – Three.js runtime: `chapters.ts` (chapter ids, labels, camera waypoints), `scroll-conductor.ts`, `create-world-runtime.ts`, `scene/`
+  - `scene/city.ts` – the 3D world: a stylised Manhattan (seeded, so the skyline is stable). Scrolling flies the camera north up the island via the waypoints in `chapters.ts`; the last chapter swings round to look back at Midtown. Buildings are capped below the camera's flight path, so moving a waypoint never puts the camera inside a tower.
 - `lib/seo/` – metadata and JSON-LD helpers
 
 ## Conventions and gotchas

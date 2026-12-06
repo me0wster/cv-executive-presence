@@ -1,30 +1,29 @@
 import * as THREE from "three";
 import type { SceneColors } from "@/lib/theme/themes";
+import { buildCity } from "@/lib/world/scene/city";
 import type { ScrollWorldScene } from "@/lib/world/scene/types";
-
-function createPaperTexture(size = 256): THREE.CanvasTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#f7f2ea";
-  ctx.fillRect(0, 0, size, size);
-  for (let i = 0; i < 800; i += 1) {
-    const x = Math.random() * size;
-    const y = Math.random() * size;
-    const alpha = Math.random() * 0.04;
-    ctx.fillStyle = `rgba(120, 100, 80, ${alpha})`;
-    ctx.fillRect(x, y, 1, 1);
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
-  return texture;
-}
 
 export interface BuildExecutivePresenceWorldOptions {
   particleScale?: number;
   colors: SceneColors;
+  isMobile?: boolean;
+}
+
+/** Route covered by the camera, south (+z) to north (-z). */
+const ROUTE = { south: 40, north: -170 };
+
+/** Water sits a step darker than the land. */
+function waterColor(colors: SceneColors) {
+  return new THREE.Color(colors.floor).lerp(new THREE.Color(colors.particles), 0.5);
+}
+
+function scatter(count: number, fill: (positions: Float32Array, i: number) => void) {
+  const positions = new Float32Array(count * 3);
+  for (let i = 0; i < count; i += 1) fill(positions, i * 3);
+  return new THREE.BufferGeometry().setAttribute(
+    "position",
+    new THREE.BufferAttribute(positions, 3)
+  );
 }
 
 export function buildExecutivePresenceWorld(
@@ -32,123 +31,48 @@ export function buildExecutivePresenceWorld(
   options: BuildExecutivePresenceWorldOptions
 ): ScrollWorldScene {
   const particleScale = options.particleScale ?? 0.4;
+  const routeLength = ROUTE.south - ROUTE.north;
   const root = new THREE.Group();
   root.name = "executive-presence";
 
-  const paperTexture = createPaperTexture();
-  const textures: THREE.Texture[] = [paperTexture];
-
+  // The floor is the harbour and rivers around the island.
   const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(120, 120),
+    new THREE.PlaneGeometry(400, 400),
     new THREE.MeshStandardMaterial({
-      color: options.colors.floor,
-      roughness: 0.95,
-      metalness: 0,
+      color: waterColor(options.colors),
+      roughness: 0.7,
+      metalness: 0.04,
     })
   );
   floor.rotation.x = -Math.PI / 2;
-  floor.receiveShadow = false;
+  floor.position.z = (ROUTE.south + ROUTE.north) / 2;
   root.add(floor);
 
-  const paperMat = new THREE.MeshStandardMaterial({
-    map: paperTexture,
-    color: options.colors.paper,
-    roughness: 0.94,
-    metalness: 0,
-    side: THREE.DoubleSide,
-    transparent: true,
-    opacity: 0.52,
+  const city = buildCity({
+    colors: options.colors,
+    isMobile: Boolean(options.isMobile),
   });
-
-  const frames: Array<{ x: number; y: number; z: number; w: number; h: number; rotY: number }> = [
-    { x: -7, y: 3.8, z: -3, w: 5.2, h: 6.8, rotY: 0.22 },
-    { x: 6.5, y: 3.2, z: -5, w: 4.4, h: 5.6, rotY: -0.28 },
-    { x: 1, y: 4.8, z: -9, w: 6.5, h: 3.8, rotY: 0.08 },
-    { x: -4, y: 2.2, z: 3, w: 3.4, h: 4.2, rotY: 0.4 },
-    { x: 5, y: 1.8, z: 2, w: 3.8, h: 2.8, rotY: -0.18 },
-    { x: -2, y: 5.5, z: -14, w: 4.8, h: 3.2, rotY: -0.05 },
-  ];
-
-  const disposables: Array<THREE.BufferGeometry | THREE.Material> = [
-    floor.geometry,
-    floor.material,
-    paperMat,
-  ];
-
-  const borderMat = new THREE.MeshStandardMaterial({
-    color: options.colors.border,
-    roughness: 0.92,
-    metalness: 0.02,
-    side: THREE.DoubleSide,
-    transparent: true,
-    opacity: 0.28,
-  });
-  disposables.push(borderMat);
-
-  frames.forEach((frame, index) => {
-    const sheet = new THREE.Mesh(
-      new THREE.PlaneGeometry(frame.w, frame.h),
-      paperMat
-    );
-    sheet.position.set(frame.x, frame.y, frame.z);
-    sheet.rotation.y = frame.rotY;
-    sheet.castShadow = false;
-    sheet.receiveShadow = false;
-    sheet.name = `paper-${index}`;
-    root.add(sheet);
-    disposables.push(sheet.geometry);
-
-    const border = new THREE.Mesh(
-      new THREE.PlaneGeometry(frame.w + 0.08, frame.h + 0.08),
-      borderMat
-    );
-    border.position.copy(sheet.position);
-    border.rotation.copy(sheet.rotation);
-    border.position.z -= 0.02;
-    root.add(border);
-    disposables.push(border.geometry);
-  });
-
-  const accentGeo = new THREE.BoxGeometry(0.06, 2.4, 0.06);
-  const accentMat = new THREE.MeshStandardMaterial({
-    color: options.colors.accent,
-    roughness: 0.4,
-    metalness: 0.1,
-  });
-  [-8, 8].forEach((x) => {
-    const accent = new THREE.Mesh(accentGeo, accentMat);
-    accent.position.set(x, 1.2, -2);
-    accent.castShadow = false;
-    root.add(accent);
-  });
-  disposables.push(accentGeo, accentMat);
+  root.add(city.group);
 
   const keyLight = new THREE.DirectionalLight(options.colors.keyLight, 1.15);
   keyLight.position.set(-6, 14, 8);
-  keyLight.castShadow = false;
-
   const fillLight = new THREE.HemisphereLight(
     options.colors.skyLight,
     options.colors.groundLight,
     0.65
   );
-  const fog = new THREE.FogExp2(options.colors.background, 0.0045);
+  const fog = new THREE.FogExp2(options.colors.background, 0.013);
   const background = new THREE.Color(options.colors.background);
   scene.fog = fog;
   scene.background = background;
 
-  const particleCount = Math.max(24, Math.round(120 * particleScale));
-  const positions = new Float32Array(particleCount * 3);
-  for (let i = 0; i < particleCount; i += 1) {
-    positions[i * 3] = (Math.random() - 0.5) * 30;
-    positions[i * 3 + 1] = 0.5 + Math.random() * 10;
-    positions[i * 3 + 2] = -6 + Math.random() * 20;
-  }
+  // Dust in the air along the whole route.
   const particles = new THREE.Points(
-    new THREE.BufferGeometry().setAttribute(
-      "position",
-      new THREE.BufferAttribute(positions, 3)
-    ),
+    scatter(Math.max(60, Math.round(360 * particleScale)), (p, i) => {
+      p[i] = (Math.random() - 0.5) * 30;
+      p[i + 1] = 1 + Math.random() * 16;
+      p[i + 2] = ROUTE.north + Math.random() * routeLength;
+    }),
     new THREE.PointsMaterial({
       color: options.colors.particles,
       size: 0.06,
@@ -157,19 +81,12 @@ export function buildExecutivePresenceWorld(
       depthWrite: false,
     })
   );
-
-  const wispCount = Math.max(12, Math.round(36 * particleScale));
-  const wispPositions = new Float32Array(wispCount * 3);
-  for (let i = 0; i < wispCount; i += 1) {
-    wispPositions[i * 3] = (Math.random() - 0.5) * 18;
-    wispPositions[i * 3 + 1] = 1.5 + Math.random() * 6;
-    wispPositions[i * 3 + 2] = -2 + Math.random() * 14;
-  }
   const wisps = new THREE.Points(
-    new THREE.BufferGeometry().setAttribute(
-      "position",
-      new THREE.BufferAttribute(wispPositions, 3)
-    ),
+    scatter(Math.max(24, Math.round(90 * particleScale)), (p, i) => {
+      p[i] = (Math.random() - 0.5) * 18;
+      p[i + 1] = 1.5 + Math.random() * 6;
+      p[i + 2] = ROUTE.north + Math.random() * routeLength;
+    }),
     new THREE.PointsMaterial({
       color: options.colors.wisps,
       size: 0.1,
@@ -178,15 +95,18 @@ export function buildExecutivePresenceWorld(
       depthWrite: false,
     })
   );
-
   root.add(particles, wisps);
+
   scene.add(root, keyLight, fillLight);
-  disposables.push(
+
+  const disposables: Array<THREE.BufferGeometry | THREE.Material> = [
+    floor.geometry,
+    floor.material,
     particles.geometry,
     particles.material,
     wisps.geometry,
-    wisps.material
-  );
+    wisps.material,
+  ];
 
   return {
     root,
@@ -197,10 +117,7 @@ export function buildExecutivePresenceWorld(
     particles,
     wisps,
     setColors(colors) {
-      (floor.material as THREE.MeshStandardMaterial).color.set(colors.floor);
-      paperMat.color.set(colors.paper);
-      borderMat.color.set(colors.border);
-      accentMat.color.set(colors.accent);
+      (floor.material as THREE.MeshStandardMaterial).color.copy(waterColor(colors));
       keyLight.color.set(colors.keyLight);
       fillLight.color.set(colors.skyLight);
       fillLight.groundColor.set(colors.groundLight);
@@ -208,9 +125,10 @@ export function buildExecutivePresenceWorld(
       background.set(colors.background);
       (particles.material as THREE.PointsMaterial).color.set(colors.particles);
       (wisps.material as THREE.PointsMaterial).color.set(colors.wisps);
+      city.setColors(colors);
     },
     dispose() {
-      textures.forEach((texture) => texture.dispose());
+      city.dispose();
       disposables.forEach((item) => item.dispose());
       scene.remove(root, keyLight, fillLight);
     },
