@@ -189,7 +189,7 @@ function CopyEmailButton({ email }: { email: string }) {
     <button
       type="button"
       onClick={copy}
-      className="world-focus relative z-10 inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--world-line)] bg-white/70 px-3 text-xs font-medium text-[var(--world-bone-dim)] transition-colors hover:border-accent-cta/40 hover:text-[var(--world-accent)]"
+      className="world-focus relative z-10 inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--world-line)] bg-[var(--world-raised)] px-3 text-xs font-medium text-[var(--world-bone-dim)] transition-colors hover:border-accent-cta/40 hover:text-[var(--world-accent)]"
     >
       {copied ? (
         <CheckIcon className="h-3.5 w-3.5" />
@@ -286,7 +286,7 @@ export function WorldChapterSections({
       >
         <div className="relative z-10 mx-auto w-full max-w-7xl pt-[calc(var(--world-nav-h)+1.5rem)] lg:pt-[calc(var(--world-nav-h)+3rem)]">
           <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-16">
-            <WorldContentSurface className="order-2 p-7 sm:p-10 lg:order-1 lg:p-12">
+            <WorldContentSurface tone="bold" className="order-2 p-7 sm:p-10 lg:order-1 lg:p-12">
               {currentRole ? (
                 <p className="world-eyebrow mb-6">
                   <span className="world-eyebrow-dot" aria-hidden="true" />
@@ -736,7 +736,7 @@ export function WorldChapterSections({
         aria-labelledby="contact-title"
         className="world-sec section-container relative z-10"
       >
-        <WorldContentSurface className="p-6 sm:p-10 lg:p-14">
+        <WorldContentSurface tone="bold" className="p-6 sm:p-10 lg:p-14">
           <SectionHeader
             id="contact"
             eyebrow={contact.copy.eyebrow}
@@ -754,7 +754,7 @@ export function WorldChapterSections({
               return (
                 <li key={label}>
                   <div className="world-card group relative flex h-full flex-wrap items-center gap-x-4 gap-y-3 p-5 sm:flex-col sm:flex-nowrap sm:p-6 sm:text-center">
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--world-line)] bg-white/70 text-[var(--world-bone)] transition-colors group-hover:border-accent-cta/40 group-hover:text-[var(--world-accent)]">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--world-line)] bg-[var(--world-raised)] text-[var(--world-bone)] transition-colors group-hover:border-accent-cta/40 group-hover:text-[var(--world-accent)]">
                       <Icon className="h-[18px] w-[18px]" />
                     </span>
                     <div className="min-w-0 flex-1 sm:flex-none">

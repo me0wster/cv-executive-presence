@@ -410,21 +410,32 @@ html.scroll-world-active {
    * Classic) is also emitted from lib/theme/themes.ts as
    * :root[data-theme="…"] .scroll-world-root { … } and overrides these.
    */
-  --world-ink: #f9f7f4;
-  --world-surface: #fdfbf8;
+  --world-ink: #fbefe6;
+  --world-surface: #fff8f2;
   --world-bone: #2a2724;
   --world-bone-dim: #5c5650;
-  --world-muted: #756d65;
+  --world-muted: #6b635c;
   --world-accent: #861b13;
   --world-accent-strong: #2a2724;
   --world-accent-fg: #fafafa;
   --world-gradient: linear-gradient(90deg, #e8dfd4, #b08a7a, #861b13, #2a2724);
+  /* Bold hero/contact panels (see .world-content-surface--bold). */
+  --world-block-from: #791811;
+  --world-block-to: #3d0c09;
+  --world-block-text: #fcfbfa;
+  --world-block-text-dim: #dfc9c7;
+  --world-block-accent: #f2b880;
+  --world-block-accent-fg: #3d0c09;
 
   /* Derived from the tokens above, so they follow the active theme. */
   --world-line: color-mix(in srgb, var(--world-bone) 12%, transparent);
   --world-line-soft: color-mix(in srgb, var(--world-bone) 6%, transparent);
   --world-brass: var(--world-accent);
   --world-glass: rgba(255, 255, 255, 0.72);
+  /* Fills for chips, icon buttons and cards that sit on a panel. */
+  --world-raised: rgba(255, 255, 255, 0.7);
+  --world-card-bg: rgba(255, 255, 255, 0.5);
+  --world-card-bg-hover: rgba(255, 255, 255, 0.72);
   --world-pad: clamp(20px, 3.4vw, 56px);
   --world-nav-h: 84px;
 
@@ -531,6 +542,74 @@ html.scroll-world-active {
 .world-content-surface > * {
   position: relative;
   z-index: 1;
+}
+
+/*
+ * Bold panel: a deep gradient in the theme's accent with light text, used for
+ * the hero and contact sections. It re-points the theme tokens locally, so
+ * everything inside (links, buttons, cards, focus rings) follows without
+ * per-element overrides. Colours come from getBlockColors() in themes.ts,
+ * which keeps them at WCAG AA.
+ */
+.world-content-surface--bold {
+  --world-bone: var(--world-block-text);
+  --world-bone-dim: var(--world-block-text-dim);
+  --world-muted: var(--world-block-text-dim);
+  --world-accent: var(--world-block-accent);
+  --world-brass: var(--world-block-accent);
+  --world-accent-strong: var(--world-block-text);
+  --world-accent-fg: var(--world-block-accent-fg);
+  --world-line: color-mix(in srgb, var(--world-block-text) 18%, transparent);
+  --world-line-soft: color-mix(in srgb, var(--world-block-text) 11%, transparent);
+  --world-raised: color-mix(in srgb, var(--world-block-text) 9%, transparent);
+  --world-card-bg: color-mix(in srgb, var(--world-block-text) 5%, transparent);
+  --world-card-bg-hover: color-mix(in srgb, var(--world-block-text) 10%, transparent);
+  --foreground: var(--world-bone);
+  --muted-foreground: var(--world-bone-dim);
+  --primary: var(--world-accent);
+  --accent-cta: var(--world-accent);
+  --accent-cta-foreground: var(--world-block-accent-fg);
+
+  color: var(--world-bone);
+  background: linear-gradient(
+    150deg,
+    var(--world-block-from) 0%,
+    color-mix(in srgb, var(--world-block-from) 55%, var(--world-block-to)) 58%,
+    var(--world-block-to) 100%
+  );
+  border-color: color-mix(in srgb, var(--world-block-accent) 22%, transparent);
+  box-shadow:
+    0 34px 70px -34px color-mix(in srgb, var(--world-block-to) 75%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--world-block-accent) 30%, transparent);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* Warm light falling across the top-left corner. */
+.world-content-surface--bold::before {
+  background: radial-gradient(
+    120% 80% at 12% 0%,
+    color-mix(in srgb, var(--world-block-accent) 16%, transparent) 0%,
+    transparent 62%
+  );
+}
+
+/* An engraved hairline frame just inside the edge. */
+.world-content-surface--bold::after {
+  inset: 10px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--world-block-accent) 16%, transparent);
+  background: none;
+}
+
+.scroll-world-root .world-content-surface--bold ::selection {
+  background: color-mix(in srgb, var(--world-block-accent) 35%, transparent);
+  color: var(--world-block-text);
+}
+
+.world-content-surface--bold .world-card:hover,
+.world-content-surface--bold .world-card:focus-within {
+  box-shadow: 0 14px 30px -14px color-mix(in srgb, var(--world-block-to) 85%, transparent);
 }
 
 .scroll-world-root .world-sec {
@@ -911,7 +990,7 @@ html.scroll-world-active {
 .world-card {
   border: 1px solid var(--world-line-soft);
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.5);
+  background: var(--world-card-bg);
   transition:
     border-color 0.3s ease,
     background-color 0.3s ease,
@@ -922,7 +1001,7 @@ html.scroll-world-active {
 .world-card:hover,
 .world-card:focus-within {
   border-color: color-mix(in oklch, var(--world-accent) 28%, transparent);
-  background: rgba(255, 255, 255, 0.72);
+  background: var(--world-card-bg-hover);
   box-shadow: 0 10px 30px -12px color-mix(in srgb, var(--world-bone) 18%, transparent);
 }
 

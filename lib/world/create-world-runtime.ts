@@ -121,6 +121,7 @@ export function createWorldRuntime(
     state = interpolateWorldState(chapters, progress.smooth)
   ) {
     world.fog.density = state.fog;
+    world.setWindowGlow(state.windows);
     world.keyLight.intensity = 1.15 * state.key;
     world.fillLight.intensity = 0.45 + state.practicals * 0.25;
     world.practicalLights.forEach((light, index) => {

@@ -64,7 +64,7 @@ export const metadata: Metadata = {
 // Every theme is light; the browser chrome colour is updated client-side when
 // the theme changes.
 export const viewport: Viewport = {
-  themeColor: "#f9f7f4",
+  themeColor: "#fbefe6",
   colorScheme: "light",
 };
 

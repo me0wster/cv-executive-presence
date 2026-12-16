@@ -10,5 +10,7 @@ export interface ScrollWorldScene {
   particles: THREE.Points;
   wisps: THREE.Points;
   setColors: (colors: SceneColors) => void;
+  /** Lit windows: 0 = dark, 1 = dusk. */
+  setWindowGlow: (level: number) => void;
   dispose: () => void;
 }

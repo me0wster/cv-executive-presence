@@ -7,6 +7,7 @@ export interface InterpolatedWorldState {
   key: number;
   practicals: number;
   particles: number;
+  windows: number;
   gradeMix: number;
 }
 
@@ -25,6 +26,7 @@ export function interpolateWorldState(
     key: lerp(current.key, next.key, local),
     practicals: lerp(current.practicals, next.practicals, local),
     particles: lerp(current.particles, next.particles, local),
+    windows: lerp(current.windows, next.windows, local),
     gradeMix: gradeToNumber(current.grade, next.grade, local),
   };
 }

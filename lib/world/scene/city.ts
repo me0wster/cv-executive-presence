@@ -137,13 +137,29 @@ function createFlightCeiling() {
   };
 }
 
-/** Faint window grid and ground-level darkening, in world space. */
-function addFacadeDetail(material: THREE.MeshStandardMaterial) {
+interface WindowUniforms {
+  uCityWindow: { value: THREE.Color };
+  uCityGlow: { value: number };
+}
+
+/**
+ * Faint window grid, ground-level darkening and lit windows, in world space.
+ * Instanced buildings carry a per-building `aCityGlow` (how lit it is); the
+ * overall level (`uCityGlow`) rises as the visitor scrolls towards dusk.
+ */
+function addFacadeDetail(material: THREE.MeshStandardMaterial, uniforms: WindowUniforms) {
   material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying vec3 vCityPos;\nvarying float vCityWall;"
+        `#include <common>
+        varying vec3 vCityPos;
+        varying float vCityWall;
+        varying float vCityGlow;
+        #ifdef USE_INSTANCING
+          attribute float aCityGlow;
+        #endif`
       )
       .replace(
         "#include <project_vertex>",
@@ -151,6 +167,9 @@ function addFacadeDetail(material: THREE.MeshStandardMaterial) {
         vec4 cityPos = vec4(transformed, 1.0);
         #ifdef USE_INSTANCING
           cityPos = instanceMatrix * cityPos;
+          vCityGlow = aCityGlow;
+        #else
+          vCityGlow = 0.5;
         #endif
         vCityPos = (modelMatrix * cityPos).xyz;
         vCityWall = 1.0 - abs(normal.y);`
@@ -158,7 +177,12 @@ function addFacadeDetail(material: THREE.MeshStandardMaterial) {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying vec3 vCityPos;\nvarying float vCityWall;"
+        `#include <common>
+        varying vec3 vCityPos;
+        varying float vCityWall;
+        varying float vCityGlow;
+        uniform vec3 uCityWindow;
+        uniform float uCityGlow;`
       )
       .replace(
         "#include <map_fragment>",
@@ -172,11 +196,42 @@ function addFacadeDetail(material: THREE.MeshStandardMaterial) {
           * (1.0 - smoothstep(0.8 - cityW.y, 0.8 + cityW.y, cityF.y));
         float cityFade = 1.0 - smoothstep(0.25, 0.55, max(cityW.x, cityW.y));
         diffuseColor.rgb *= 1.0 - 0.13 * cityWin * cityFade * vCityWall;
-        diffuseColor.rgb *= mix(0.8, 1.0, smoothstep(0.0, 2.5, vCityPos.y));`
+        diffuseColor.rgb *= mix(0.8, 1.0, smoothstep(0.0, 2.5, vCityPos.y));
+        // About a third of the windows are lit. Far away, where the grid
+        // fades out, use their average so towers keep a soft glow.
+        vec2 cityId = floor(cityCell);
+        float cityOn = step(0.66, fract(sin(dot(cityId, vec2(12.9898, 78.233))) * 43758.5453));
+        float cityLit = mix(0.1, cityOn * cityWin, cityFade) * vCityWall
+          * smoothstep(0.4, 0.9, vCityPos.y);`
+      )
+      .replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+        totalEmissiveRadiance += uCityWindow * (uCityGlow * vCityGlow * cityLit);`
       );
   };
   material.customProgramCacheKey = () => "city-facade";
 }
+
+/*
+ * Real-world facade colours. Each building gets one material when the city is
+ * built (by district and height) and keeps it in every theme; the theme's
+ * light and haze do the tinting.
+ */
+const MATERIALS = {
+  glass: ["#7F9DBB", "#93AECB", "#6788AA", "#A6BDD3"],
+  stone: ["#E9DDC8", "#D8C6A6", "#F0E7D8", "#CDB892"],
+  brick: ["#B35F43", "#9A4F3B", "#C0744F", "#A8654A"],
+  brownstone: ["#80543F", "#916450"],
+} as const;
+
+type MaterialKind = keyof typeof MATERIALS;
+
+/** How lit each material's windows are (glass towers glow the most). */
+const GLOW: Record<MaterialKind, number> = { glass: 1, stone: 0.55, brick: 0.3, brownstone: 0.3 };
+
+/** Landmarks, bridges: limestone. */
+const LANDMARK_STONE = "#D9CBB0";
 
 /* -------------------------------------------------------------------------- */
 /* City                                                                       */
@@ -190,6 +245,8 @@ export interface CityOptions {
 export interface City {
   group: THREE.Group;
   setColors: (colors: SceneColors) => void;
+  /** 0 = windows dark, 1 = dusk. */
+  setWindowGlow: (level: number) => void;
   dispose: () => void;
 }
 
@@ -201,11 +258,18 @@ interface Building {
   h: number;
   y: number;
   angle: number;
-  tone: number;
+  kind: MaterialKind;
+  /** Picks the shade within the material. */
+  shade: number;
+  /** Across the rivers: fades into the haze. */
+  shore: boolean;
 }
 
 export function buildCity({ colors, isMobile }: CityOptions): City {
   const random = createRandom(1811); // 1811: the year the Manhattan grid was laid out
+  // Separate stream for materials, so the layout (and skyline) above stays
+  // exactly as it was.
+  const materialRandom = createRandom(1913); // 1913: the Woolworth Building
   const ceiling = createFlightCeiling();
   const group = new THREE.Group();
   group.name = "city";
@@ -241,22 +305,39 @@ export function buildCity({ colors, isMobile }: CityOptions): City {
     return Math.min(h, ceiling(x, z));
   };
 
-  /** Adds a building, splitting tall ones into setback tiers. */
-  const addBuilding = (x: number, z: number, w: number, d: number, h: number, angle: number, tone: number) => {
+  /**
+   * Buildings used to draw a random grey "tone" (two draws) between their
+   * height and their setbacks. The draws stay, unused, so the seeded layout
+   * and skyline are unchanged.
+   */
+  const skipLegacyTone = () => {
+    random();
+    random();
+  };
+
+  /** Glass and limestone towers, limestone and brick mid-rise, brick and brownstone walk-ups. */
+  const pickMaterial = (h: number): MaterialKind => {
+    const r = materialRandom();
+    if (h > 4) return r < 0.6 ? "glass" : "stone";
+    if (h > 1.6) return r < 0.5 ? "stone" : r < 0.85 ? "brick" : "glass";
+    return r < 0.45 ? "brick" : r < 0.7 ? "brownstone" : "stone";
+  };
+
+  /** Adds a building, splitting tall ones into setback tiers (all in one material). */
+  const addBuilding = (x: number, z: number, w: number, d: number, h: number, angle: number, shore = false) => {
     if (h < 0.15) return;
+    const look = { angle, kind: pickMaterial(h), shade: materialRandom(), shore };
     if (h > 3.6 && random() < 0.75) {
       const lower = h * (0.6 + random() * 0.15);
-      buildings.push({ x, z, w, d, h: lower, y: 0, angle, tone });
-      buildings.push({ x, z, w: w * 0.72, d: d * 0.8, h: h - lower, y: lower, angle, tone });
+      buildings.push({ x, z, w, d, h: lower, y: 0, ...look });
+      buildings.push({ x, z, w: w * 0.72, d: d * 0.8, h: h - lower, y: lower, ...look });
       if (h > 7 && random() < 0.35) {
-        buildings.push({ x, z, w: 0.06, d: 0.06, h: h * 0.12, y: h, angle, tone });
+        buildings.push({ x, z, w: 0.06, d: 0.06, h: h * 0.12, y: h, ...look });
       }
       return;
     }
-    buildings.push({ x, z, w, d, h, y: 0, angle, tone });
+    buildings.push({ x, z, w, d, h, y: 0, ...look });
   };
-
-  const tone = () => (random() < 0.15 ? 0.6 + random() * 0.4 : random() * 0.45);
 
   // Downtown: an older, angled street pattern south of Houston Street.
   {
@@ -276,7 +357,9 @@ export function buildCity({ colors, isMobile }: CityOptions): City {
           if (z < -7.2 || nearLandmark(x, z)) continue;
           if (distanceToPolyline(x, z, BROADWAY) < 0.35) continue;
           if (!footprintInside(x, z, w, 0.78, DOWNTOWN_ANGLE)) continue;
-          addBuilding(x, z, w, 0.78, manhattanHeight(x, z), DOWNTOWN_ANGLE, tone());
+          const h = manhattanHeight(x, z);
+          skipLegacyTone();
+          addBuilding(x, z, w, 0.78, h, DOWNTOWN_ANGLE);
         }
       }
     }
@@ -305,16 +388,19 @@ export function buildCity({ colors, isMobile }: CityOptions): City {
           if (distanceToPolyline(lx, lot.z, BROADWAY) < 0.38) continue;
           if (nearLandmark(lx, lot.z)) continue;
           if (!footprintInside(lx, lot.z, lw - 0.05, lot.d, 0)) continue;
-          addBuilding(lx, lot.z, lw - 0.05, lot.d, manhattanHeight(lx, lot.z), 0, tone());
+          const h = manhattanHeight(lx, lot.z);
+          skipLegacyTone();
+          addBuilding(lx, lot.z, lw - 0.05, lot.d, h, 0);
         }
       });
     }
   }
 
   // Billionaires' Row: pencil-thin towers just south of the park.
-  for (const p of PENCIL_TOWERS) {
-    buildings.push({ x: p.x, z: p.z, w: 0.42, d: 0.42, h: Math.min(p.h, ceiling(p.x, p.z)), y: 0, angle: 0, tone: 0.12 });
-  }
+  PENCIL_TOWERS.forEach((p, i) => {
+    const look = { kind: i === 1 ? "stone" : "glass", shade: (i + 1) / 4, shore: false } as const;
+    buildings.push({ x: p.x, z: p.z, w: 0.42, d: 0.42, h: Math.min(p.h, ceiling(p.x, p.z)), y: 0, angle: 0, ...look });
+  });
 
   // New Jersey and Brooklyn/Queens: low-rise shores across the rivers.
   const shoreKeep = isMobile ? 0.28 : 0.5;
@@ -329,7 +415,10 @@ export function buildCity({ colors, isMobile }: CityOptions): City {
             ? 5 * gaussian(x, z, -20, 2, 3.5, 5) // Jersey City
             : 3 * gaussian(x, z, 19, 4, 3, 4) + 4 * gaussian(x, z, 17.5, -55, 2.5, 4); // Downtown Brooklyn, Long Island City
         const h = 0.25 + random() * 0.6 + cluster * random() ** 1.6;
-        addBuilding(x, z, 0.9 + random() * 0.3, 0.6 + random() * 0.2, h, 0, 0.35 + random() * 0.35);
+        const w = 0.9 + random() * 0.3;
+        const d = 0.6 + random() * 0.2;
+        random(); // the legacy tone draw (see skipLegacyTone)
+        addBuilding(x, z, w, d, h, 0, true);
       }
     }
   }
@@ -338,8 +427,19 @@ export function buildCity({ colors, isMobile }: CityOptions): City {
 
   const boxGeometry = new THREE.BoxGeometry(1, 1, 1);
   boxGeometry.translate(0, 0.5, 0);
+  const windowUniforms: WindowUniforms = {
+    uCityWindow: { value: new THREE.Color(colors.windows) },
+    uCityGlow: { value: 0.4 },
+  };
   const buildingMat = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.86, metalness: 0.02 });
-  addFacadeDetail(buildingMat);
+  addFacadeDetail(buildingMat, windowUniforms);
+  boxGeometry.setAttribute(
+    "aCityGlow",
+    new THREE.InstancedBufferAttribute(
+      Float32Array.from(buildings, (b) => (b.shore ? 0.35 : 1) * GLOW[b.kind] * (0.6 + 0.4 * b.shade)),
+      1
+    )
+  );
   const city = new THREE.InstancedMesh(boxGeometry, buildingMat, buildings.length);
   city.frustumCulled = false;
 
@@ -359,8 +459,8 @@ export function buildCity({ colors, isMobile }: CityOptions): City {
 
   /* ------------------------------ Landmarks ------------------------------- */
 
-  const landmarkMat = new THREE.MeshStandardMaterial({ color: colors.paper, roughness: 0.7, metalness: 0.05 });
-  addFacadeDetail(landmarkMat);
+  const landmarkMat = new THREE.MeshStandardMaterial({ color: LANDMARK_STONE, roughness: 0.7, metalness: 0.05 });
+  addFacadeDetail(landmarkMat, windowUniforms);
   const accentMat = new THREE.MeshStandardMaterial({ color: colors.accent, roughness: 0.4, metalness: 0.2 });
   disposables.push(landmarkMat, accentMat);
 
@@ -487,26 +587,35 @@ export function buildCity({ colors, isMobile }: CityOptions): City {
   /* -------------------------------- Colour -------------------------------- */
 
   const paper = new THREE.Color();
-  const border = new THREE.Color();
+  const haze = new THREE.Color();
   const tint = new THREE.Color();
 
   function setColors(palette: SceneColors) {
     paper.set(palette.paper);
-    border.set(palette.border);
-    const deep = new THREE.Color(palette.particles);
+    haze.set(palette.background);
     buildings.forEach((b, i) => {
-      city.setColorAt(i, tint.copy(paper).lerp(border, b.tone).lerp(deep, Math.max(0, b.tone - 0.6)));
+      const shades = MATERIALS[b.kind];
+      tint.set(shades[Math.floor(b.shade * shades.length) % shades.length]);
+      // A touch of the theme's paper ties the materials to the palette; the
+      // far shores fade into the haze.
+      tint.lerp(paper, 0.1);
+      if (b.shore) tint.lerp(haze, 0.45);
+      city.setColorAt(i, tint);
     });
     if (city.instanceColor) city.instanceColor.needsUpdate = true;
 
-    landmarkMat.color.set(palette.paper);
+    landmarkMat.color.set(LANDMARK_STONE).lerp(paper, 0.1);
     accentMat.color.set(palette.accent);
     cableMat.color.set(palette.accent);
-    // Land a step lighter than the water; park and trees a step darker.
     landMat.color.set(palette.floor).lerp(paper, 0.4);
-    parkMat.color.set(palette.floor).lerp(deep, 0.4);
-    treeMat.color.copy(deep).multiplyScalar(0.88);
-    waterMat.color.set(palette.floor).lerp(deep, 0.5);
+    parkMat.color.set(palette.park);
+    treeMat.color.set(palette.foliage);
+    waterMat.color.set(palette.water);
+    windowUniforms.uCityWindow.value.set(palette.windows);
+  }
+
+  function setWindowGlow(level: number) {
+    windowUniforms.uCityGlow.value = level;
   }
 
   setColors(colors);
@@ -514,6 +623,7 @@ export function buildCity({ colors, isMobile }: CityOptions): City {
   return {
     group,
     setColors,
+    setWindowGlow,
     dispose() {
       disposables.forEach((item) => item.dispose());
       city.dispose();

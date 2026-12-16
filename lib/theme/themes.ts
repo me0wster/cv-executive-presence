@@ -10,6 +10,10 @@
  * a palette's accent is too light for text on cream (WCAG AA, 4.5:1), `accent`
  * is a slightly darkened step of the same hue; the swatches and gradients
  * still use the original stops.
+ *
+ * Every theme also gets "bold" colours for the hero and contact panels (a deep
+ * gradient with light text, see `getBlockColors`), derived from its accent and
+ * nudged until every text colour passes WCAG AA on the panel.
  */
 
 export type ThemeId =
@@ -31,6 +35,29 @@ export interface SceneColors {
   groundLight: string;
   particles: string;
   wisps: string;
+  /** Top of the sky; the horizon is `background`, so it meets the fog. */
+  zenith: string;
+  /** Glow around the low sun. */
+  sun: string;
+  water: string;
+  park: string;
+  foliage: string;
+  /** Lit windows on the towers. */
+  windows: string;
+}
+
+/** Colours of the bold (deep, light-on-dark) hero and contact panels. */
+export interface BlockColors {
+  /** Gradient start (top left, the lightest point of the panel). */
+  from: string;
+  /** Gradient end (bottom right). */
+  to: string;
+  text: string;
+  textDim: string;
+  /** Highlight on the panel: links, the eyebrow dot and the button. */
+  accent: string;
+  /** Text on top of `accent`. */
+  accentForeground: string;
 }
 
 export interface ThemeDefinition {
@@ -56,6 +83,7 @@ export interface ThemeDefinition {
   /** Text on top of `accent` / `accentStrong`. */
   accentForeground: string;
   scene?: Partial<SceneColors>;
+  block?: Partial<BlockColors>;
 }
 
 export const DEFAULT_THEME: ThemeId = "classic";
@@ -67,27 +95,34 @@ export const themes: ThemeDefinition[] = [
     name: "Classic",
     category: "Original",
     stops: ["#F9F7F4", "#E8DFD4", "#B08A7A", "#861B13", "#2A2724"],
-    ink: "#F9F7F4",
-    surface: "#FDFBF8",
+    ink: "#FBEFE6",
+    surface: "#FFF8F2",
     bone: "#2A2724",
     boneDim: "#5C5650",
-    muted: "#756D65",
+    muted: "#6B635C",
     accent: "#861B13",
     accentStrong: "#2A2724",
     accentForeground: "#FAFAFA",
-    // The original hand-tuned scene, kept exactly.
+    // Hand-tuned golden hour: peach haze, low warm sun, lavender bounce light.
     scene: {
-      background: "#F5F0E8",
-      floor: "#F3ECE4",
-      paper: "#FFFFFF",
-      border: "#E8DFD4",
+      background: "#F4D3BC",
+      floor: "#E9CDBE",
+      paper: "#FFF0E2",
+      border: "#E7A893",
       accent: "#861B13",
-      keyLight: "#FFF8F0",
-      skyLight: "#FFF5EB",
-      groundLight: "#E8DFD4",
-      particles: "#D4C4B0",
-      wisps: "#F0E6D8",
+      keyLight: "#FFCF9E",
+      skyLight: "#FFE0C2",
+      groundLight: "#B8A3D4",
+      particles: "#D9A06A",
+      wisps: "#FAE0CF",
+      zenith: "#F7E6E2",
+      sun: "#FFD9A0",
+      water: "#A9A9CC",
+      park: "#A8C08A",
+      foliage: "#6E9A5A",
+      windows: "#FFB866",
     },
+    block: { accent: "#F2B880" },
   },
   {
     id: "cherry-cola",
@@ -202,11 +237,62 @@ export function mix(a: string, b: string, amount: number): string {
   ]);
 }
 
+function luminance(hex: string): number {
+  const [r, g, b] = toRgb(hex).map((c) => {
+    const v = c / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** WCAG contrast ratio between two colours. */
+export function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** Moves `color` towards `towards` until it reaches `ratio` against `bg`. */
+function ensureContrast(color: string, bg: string, towards: string, ratio = 4.5): string {
+  let result = color;
+  for (let step = 1; step <= 20 && contrast(result, bg) < ratio; step += 1) {
+    result = mix(color, towards, step / 20);
+  }
+  return result;
+}
+
+/**
+ * Bold panel colours. The panel is darkest at `to`; its lightest point is
+ * `from` under the accent-tinted highlight (16%, see globals.css), so text is
+ * checked against that.
+ */
+export function getBlockColors(theme: ThemeDefinition): BlockColors {
+  const [s0, s1] = theme.stops;
+  const accentBase = theme.block?.accent ?? s1;
+  // Darken the accent until white reads comfortably (8:1) on the panel's
+  // lightest point; light accents (sand, matcha) need more than deep ones.
+  let from = theme.block?.from ?? mix(theme.accent, "#000000", 0.1);
+  for (let darken = 0.14; !theme.block?.from && darken < 0.8; darken += 0.04) {
+    if (contrast("#FFFFFF", mix(from, accentBase, 0.16)) >= 8) break;
+    from = mix(theme.accent, "#000000", darken);
+  }
+  const to = theme.block?.to ?? mix(from, "#000000", 0.5);
+  // The highlight is tinted with the accent itself, so settle the accent
+  // first (lightening it lightens the panel too, hence the second pass).
+  const firstPass = ensureContrast(accentBase, mix(from, accentBase, 0.16), "#FFFFFF");
+  const accent = ensureContrast(firstPass, mix(from, firstPass, 0.16), "#FFFFFF");
+  const lightest = mix(from, accent, 0.16);
+  const text = ensureContrast(theme.block?.text ?? mix("#FFFFFF", s0, 0.5), lightest, "#FFFFFF", 7);
+  const textDim = ensureContrast(theme.block?.textDim ?? mix(text, from, 0.22), lightest, text);
+  const accentForeground = ensureContrast(theme.block?.accentForeground ?? to, accent, "#000000");
+  return { from, to, text, textDim, accent, accentForeground };
+}
+
 /** Scene colours, derived from the palette unless the theme overrides them. */
 export function getSceneColors(theme: ThemeDefinition): SceneColors {
   const [s0, s1, s2] = theme.stops;
+  const background = mix(theme.ink, s1, 0.22);
   const derived: SceneColors = {
-    background: mix(theme.ink, s1, 0.22),
+    background,
     floor: mix(theme.ink, s1, 0.32),
     paper: mix("#FFFFFF", s0, 0.45),
     border: mix(theme.ink, s2, 0.3),
@@ -216,6 +302,13 @@ export function getSceneColors(theme: ThemeDefinition): SceneColors {
     groundLight: mix(theme.ink, s1, 0.5),
     particles: mix(theme.ink, s2, 0.55),
     wisps: mix(theme.ink, s1, 0.45),
+    zenith: mix(background, "#FFFFFF", 0.45),
+    sun: mix("#FFFFFF", s1, 0.4),
+    // The city's real-world colours (river, park), pulled towards the sky.
+    water: mix("#9DB6C9", background, 0.35),
+    park: mix("#A8C08A", background, 0.25),
+    foliage: mix("#6E9A5A", background, 0.15),
+    windows: mix("#FFC47A", s1, 0.25),
   };
   return { ...derived, ...theme.scene };
 }
@@ -226,6 +319,7 @@ export function getSceneColors(theme: ThemeDefinition): SceneColors {
 
 function themeVariables(theme: ThemeDefinition): string {
   const [, s1, s2, s3, s4] = theme.stops;
+  const block = getBlockColors(theme);
   return [
     `--world-ink:${theme.ink}`,
     `--world-surface:${theme.surface}`,
@@ -236,6 +330,12 @@ function themeVariables(theme: ThemeDefinition): string {
     `--world-accent-strong:${theme.accentStrong}`,
     `--world-accent-fg:${theme.accentForeground}`,
     `--world-gradient:linear-gradient(90deg,${s1},${s2},${s3},${s4})`,
+    `--world-block-from:${block.from}`,
+    `--world-block-to:${block.to}`,
+    `--world-block-text:${block.text}`,
+    `--world-block-text-dim:${block.textDim}`,
+    `--world-block-accent:${block.accent}`,
+    `--world-block-accent-fg:${block.accentForeground}`,
   ].join(";");
 }
 

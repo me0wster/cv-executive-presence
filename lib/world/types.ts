@@ -18,6 +18,8 @@ export interface WorldChapterState {
   key: number;
   practicals: number;
   particles: number;
+  /** How lit the city's windows are, 0–1; rises towards dusk as you scroll. */
+  windows: number;
   grade: "warm" | "neutral" | "cool";
 }
 
