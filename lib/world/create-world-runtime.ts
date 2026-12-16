@@ -55,10 +55,10 @@ export function createWorldRuntime(
   });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.85;
+  renderer.toneMappingExposure = 1;
   renderer.shadowMap.enabled = shadowsEnabled;
   if (shadowsEnabled) {
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
   }
 
   const scene = new THREE.Scene();
@@ -67,6 +67,8 @@ export function createWorldRuntime(
     particleScale: quality.particles,
     colors: options.colors,
     isMobile: isMobile(),
+    renderer,
+    shadowMapSize: quality.shadows,
   });
   const cameraRig = createCameraRig({
     camera,
@@ -79,6 +81,8 @@ export function createWorldRuntime(
   let perfCount = 0;
   let frame = 0;
   let hidden = false;
+  // Nothing renders until every shader is compiled (see prepare()).
+  let ready = false;
 
   function wake() {
     activityUntil = performance.now() + ACTIVITY_MS;
@@ -86,7 +90,7 @@ export function createWorldRuntime(
   }
 
   function scheduleFrame() {
-    if (!running || hidden || frame) return;
+    if (!running || hidden || frame || !ready) return;
     lastTime = 0;
     frame = requestAnimationFrame(tick);
   }
@@ -112,9 +116,6 @@ export function createWorldRuntime(
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    if (shadowsEnabled) {
-      world.keyLight.shadow.mapSize.set(quality.shadows, quality.shadows);
-    }
   }
 
   function applyWorldState(
@@ -122,15 +123,17 @@ export function createWorldRuntime(
   ) {
     world.fog.density = state.fog;
     world.setWindowGlow(state.windows);
-    world.keyLight.intensity = 1.15 * state.key;
-    world.fillLight.intensity = 0.45 + state.practicals * 0.25;
+    // A strong low sun against a cool, softer sky fill: golden-hour contrast.
+    world.keyLight.intensity = 1.8 * state.key;
+    world.fillLight.intensity = 0.28 + state.practicals * 0.2;
     world.practicalLights.forEach((light, index) => {
       light.intensity = 1.4 * state.practicals * (0.85 + (index % 3) * 0.08);
     });
     const particleMaterial = world.particles.material as THREE.PointsMaterial;
-    particleMaterial.opacity = 0.18 + state.particles * 0.28;
+    // Kept faint: a hint of dust in the low sun, not snow.
+    particleMaterial.opacity = 0.05 + state.particles * 0.12;
     const wispMaterial = world.wisps.material as THREE.PointsMaterial;
-    wispMaterial.opacity = 0.12 + state.particles * 0.18;
+    wispMaterial.opacity = 0.03 + state.particles * 0.08;
   }
 
   function updateWisps(dt: number) {
@@ -160,6 +163,7 @@ export function createWorldRuntime(
     });
     applyWorldState();
     updateWisps(dt);
+    world.beforeRender(camera);
     renderer.render(scene, camera);
   }
 
@@ -210,7 +214,20 @@ export function createWorldRuntime(
   }
 
   resize();
-  wake();
+  world
+    .prepare(camera)
+    .catch(() => {
+      // A failed precompile only means the first frame compiles instead.
+    })
+    .then(() => {
+      if (!running) return;
+      ready = true;
+      wake();
+      // The canvas fades in (globals.css) once there is a frame to show.
+      requestAnimationFrame(() => {
+        if (running) options.canvas.dataset.ready = "true";
+      });
+    });
 
   return {
     resize,
@@ -224,11 +241,13 @@ export function createWorldRuntime(
       if (smoothChanged || indexChanged) wake();
     },
     render() {
+      if (!ready) return;
       cameraRig.apply(progress.smooth, {
         x: targetPointerX,
         y: targetPointerY,
       });
       applyWorldState();
+      world.beforeRender(camera);
       renderer.render(scene, camera);
     },
     setReducedMotion(value: boolean) {

@@ -20,7 +20,7 @@ export function WorldChapterRail({
   return (
     <nav
       className={cn(
-        "world-rail fixed right-[calc(var(--world-pad)*0.5)] top-1/2 z-40 hidden -translate-y-1/2 flex-col gap-1 transition-opacity duration-500 xl:flex",
+        "world-rail world-scrim fixed right-[calc(var(--world-pad)*0.5)] top-1/2 z-40 hidden -translate-y-1/2 flex-col gap-1 px-3 py-2 transition-opacity duration-500 xl:flex",
         visible ? "opacity-100" : "pointer-events-none opacity-0",
       )}
       aria-label="Chapter progress"
@@ -41,10 +41,12 @@ export function WorldChapterRail({
           >
             <span
               className={cn(
-                "text-[9px] uppercase tracking-[0.22em] transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100",
+                // Inactive labels collapse, so the rail's backing only fits the
+                // dots and the current label; they open on hover and focus.
+                "overflow-hidden whitespace-nowrap text-[9px] uppercase tracking-[0.22em] transition-all duration-300 group-hover:max-w-48 group-hover:opacity-100 group-focus-visible:max-w-48 group-focus-visible:opacity-100",
                 isActive
-                  ? "text-[var(--world-bone)] opacity-100"
-                  : "text-[var(--world-muted)] opacity-0",
+                  ? "max-w-48 text-[var(--world-bone)] opacity-100"
+                  : "max-w-0 text-[var(--world-muted)] opacity-0",
               )}
             >
               {chapter.label}

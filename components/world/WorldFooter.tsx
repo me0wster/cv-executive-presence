@@ -22,7 +22,7 @@ export function WorldFooter({ onNavigate }: WorldFooterProps) {
 
   return (
     <footer className="world-footer relative z-10 px-4 pb-8 sm:px-6 lg:px-8">
-      <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 border-t border-[var(--world-line)] pt-6 sm:flex-row">
+      <div className="world-scrim mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-5 py-4 sm:flex-row sm:px-6">
         <p className="text-xs tracking-[0.16em] text-[var(--world-bone-dim)]">
           © {new Date().getFullYear()} {name}
         </p>

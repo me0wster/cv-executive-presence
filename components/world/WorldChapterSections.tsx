@@ -386,7 +386,7 @@ export function WorldChapterSections({
                   aria-hidden="true"
                   className="absolute -bottom-4 -right-4 -z-10 h-full w-full border border-accent-cta/20"
                 />
-                <figcaption className="mt-7 text-right font-serif text-sm italic text-[var(--world-muted)]">
+                <figcaption className="world-scrim ml-auto mt-7 w-fit px-3 py-1.5 text-right font-serif text-sm italic text-[var(--world-muted)]">
                   {aboutContent.tagline}
                 </figcaption>
               </div>
@@ -396,7 +396,7 @@ export function WorldChapterSections({
 
         <nav
           aria-label="Chapters"
-          className="relative z-10 mx-auto mt-10 hidden w-full max-w-7xl pb-8 sm:block sm:mt-12"
+          className="world-scrim relative z-10 mx-auto mb-8 mt-10 hidden w-full max-w-7xl px-6 pb-5 pt-4 sm:block sm:mt-12"
         >
           <div className="mb-4 flex items-center justify-end gap-3">
             <span className="text-[9px] uppercase tracking-[0.3em] text-[var(--world-muted)]">

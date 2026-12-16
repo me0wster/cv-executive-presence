@@ -11,7 +11,7 @@ export const worldQuality = {
   } satisfies QualityProfile,
   desktop: {
     dpr: 1.125,
-    shadows: 0,
+    shadows: 2048,
     particles: 0.4,
     post: "lite",
   } satisfies QualityProfile,

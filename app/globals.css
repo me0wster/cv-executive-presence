@@ -414,7 +414,7 @@ html.scroll-world-active {
   --world-surface: #fff8f2;
   --world-bone: #2a2724;
   --world-bone-dim: #5c5650;
-  --world-muted: #6b635c;
+  --world-muted: #686059;
   --world-accent: #861b13;
   --world-accent-strong: #2a2724;
   --world-accent-fg: #fafafa;
@@ -485,8 +485,14 @@ html.scroll-world-active {
   background-size: 3px 3px;
 }
 
+/* Hidden until the runtime has compiled its shaders and drawn a frame. */
 #scroll-world-canvas {
-  opacity: 0.36;
+  opacity: 0;
+  transition: opacity 0.9s ease-out;
+}
+
+#scroll-world-canvas[data-ready] {
+  opacity: 0.9;
 }
 
 .world-page {
@@ -499,14 +505,15 @@ html.scroll-world-active {
   isolation: isolate;
   overflow: hidden;
   border-radius: 16px;
+  /* Opaque enough to read over the full-strength city behind. */
   background: linear-gradient(
     155deg,
-    color-mix(in srgb, var(--world-surface) 84%, transparent) 0%,
-    color-mix(in srgb, var(--world-ink) 70%, transparent) 52%,
-    color-mix(in srgb, var(--world-ink) 58%, transparent) 100%
+    color-mix(in srgb, var(--world-surface) 94%, transparent) 0%,
+    color-mix(in srgb, var(--world-ink) 90%, transparent) 52%,
+    color-mix(in srgb, var(--world-ink) 88%, transparent) 100%
   );
-  backdrop-filter: blur(16px) saturate(1.02);
-  -webkit-backdrop-filter: blur(16px) saturate(1.02);
+  backdrop-filter: blur(24px) saturate(1.05);
+  -webkit-backdrop-filter: blur(24px) saturate(1.05);
   border: 1px solid rgba(255, 255, 255, 0.5);
   box-shadow:
     0 12px 40px color-mix(in srgb, var(--world-bone) 4.5%, transparent),
@@ -686,6 +693,17 @@ html.scroll-world-active {
   background: var(--world-accent);
   box-shadow: 0 0 10px var(--world-accent);
   flex-shrink: 0;
+}
+
+/* Frosted backing for text that sits directly on the 3D scene (hero chapter
+   index, side rail, footer). */
+.world-scrim {
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--world-ink) 90%, transparent);
+  backdrop-filter: blur(16px) saturate(1.05);
+  -webkit-backdrop-filter: blur(16px) saturate(1.05);
+  box-shadow: 0 12px 32px -18px color-mix(in srgb, var(--world-bone) 30%, transparent);
 }
 
 .world-glass-panel {

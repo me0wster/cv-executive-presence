@@ -7,8 +7,8 @@
  *
  * The five non-default palettes come from @yahyavision's "Gradient Color
  * Palettes". `stops` are the palette's original 0/25/50/75/100% colours. Where
- * a palette's accent is too light for text on cream (WCAG AA, 4.5:1), `accent`
- * is a slightly darkened step of the same hue; the swatches and gradients
+ * a palette's accent is too light for text (WCAG AA, 4.5:1), `accent` is a
+ * slightly darkened step of the same hue; the swatches and gradients
  * still use the original stops.
  *
  * Every theme also gets "bold" colours for the hero and contact panels (a deep
@@ -26,10 +26,7 @@ export type ThemeId =
 
 export interface SceneColors {
   background: string;
-  floor: string;
   paper: string;
-  border: string;
-  accent: string;
   keyLight: string;
   skyLight: string;
   groundLight: string;
@@ -99,28 +96,26 @@ export const themes: ThemeDefinition[] = [
     surface: "#FFF8F2",
     bone: "#2A2724",
     boneDim: "#5C5650",
-    muted: "#6B635C",
+    muted: "#686059",
     accent: "#861B13",
     accentStrong: "#2A2724",
     accentForeground: "#FAFAFA",
-    // Hand-tuned golden hour: peach haze, low warm sun, lavender bounce light.
+    // Hand-tuned golden hour: warm haze at the horizon under a clear blue
+    // sky, a low orange sun, and cool blue light in the shadows.
     scene: {
-      background: "#F4D3BC",
-      floor: "#E9CDBE",
+      background: "#EFCDB2",
       paper: "#FFF0E2",
-      border: "#E7A893",
-      accent: "#861B13",
-      keyLight: "#FFCF9E",
-      skyLight: "#FFE0C2",
-      groundLight: "#B8A3D4",
+      keyLight: "#FFC089",
+      skyLight: "#B7C9E2",
+      groundLight: "#A88F7C",
       particles: "#D9A06A",
       wisps: "#FAE0CF",
-      zenith: "#F7E6E2",
-      sun: "#FFD9A0",
-      water: "#A9A9CC",
-      park: "#A8C08A",
-      foliage: "#6E9A5A",
-      windows: "#FFB866",
+      zenith: "#86A6D0",
+      sun: "#FFCF8F",
+      water: "#4F6378",
+      park: "#7A975A",
+      foliage: "#4B6838",
+      windows: "#FFB25E",
     },
     block: { accent: "#F2B880" },
   },
@@ -147,7 +142,7 @@ export const themes: ThemeDefinition[] = [
     surface: "#FFFCF9",
     bone: "#3A2128",
     boneDim: "#6A4A52",
-    muted: "#86666C",
+    muted: "#7D5D64",
     accent: "#7A4A57",
     accentStrong: "#4E2A35",
     accentForeground: "#FFFFFF",
@@ -161,8 +156,8 @@ export const themes: ThemeDefinition[] = [
     surface: "#FFFCF5",
     bone: "#2E1A10",
     boneDim: "#5E4334",
-    muted: "#7E6352",
-    accent: "#A0563D",
+    muted: "#7A5F4F",
+    accent: "#99523A",
     accentStrong: "#5E3023",
     accentForeground: "#FFFFFF",
   },
@@ -175,7 +170,7 @@ export const themes: ThemeDefinition[] = [
     surface: "#FAFCFD",
     bone: "#0F172A",
     boneDim: "#475569",
-    muted: "#5B687D",
+    muted: "#576479",
     accent: "#475569",
     accentStrong: "#0F172A",
     accentForeground: "#FFFFFF",
@@ -189,8 +184,8 @@ export const themes: ThemeDefinition[] = [
     surface: "#FDFCF6",
     bone: "#1E2B20",
     boneDim: "#4B5A47",
-    muted: "#657260",
-    accent: "#4A763A",
+    muted: "#5A6756",
+    accent: "#446F38",
     accentStrong: "#24452C",
     accentForeground: "#FFFFFF",
   },
@@ -293,21 +288,19 @@ export function getSceneColors(theme: ThemeDefinition): SceneColors {
   const background = mix(theme.ink, s1, 0.22);
   const derived: SceneColors = {
     background,
-    floor: mix(theme.ink, s1, 0.32),
     paper: mix("#FFFFFF", s0, 0.45),
-    border: mix(theme.ink, s2, 0.3),
-    accent: theme.accent,
-    keyLight: mix("#FFFFFF", s0, 0.5),
-    skyLight: mix("#FFFFFF", s0, 0.7),
+    keyLight: mix("#FFE4C4", s0, 0.35),
+    skyLight: mix("#BCCDE4", s0, 0.35),
     groundLight: mix(theme.ink, s1, 0.5),
     particles: mix(theme.ink, s2, 0.55),
     wisps: mix(theme.ink, s1, 0.45),
-    zenith: mix(background, "#FFFFFF", 0.45),
-    sun: mix("#FFFFFF", s1, 0.4),
-    // The city's real-world colours (river, park), pulled towards the sky.
-    water: mix("#9DB6C9", background, 0.35),
-    park: mix("#A8C08A", background, 0.25),
-    foliage: mix("#6E9A5A", background, 0.15),
+    zenith: mix("#A3B9D8", background, 0.4),
+    sun: mix("#FFE7C4", s1, 0.3),
+    // The city's real-world colours (river, park), pulled a little towards
+    // the haze so they sit in the theme's light.
+    water: mix("#52667A", background, 0.2),
+    park: mix("#7A975A", background, 0.18),
+    foliage: mix("#4B6838", background, 0.1),
     windows: mix("#FFC47A", s1, 0.25),
   };
   return { ...derived, ...theme.scene };

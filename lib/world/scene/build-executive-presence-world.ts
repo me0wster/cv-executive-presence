@@ -1,80 +1,27 @@
 import * as THREE from "three";
 import type { SceneColors } from "@/lib/theme/themes";
 import { buildCity } from "@/lib/world/scene/city";
+import { createSky, SUN_DIRECTION } from "@/lib/world/scene/sky";
 import type { ScrollWorldScene } from "@/lib/world/scene/types";
+import { addWaterDetail } from "@/lib/world/scene/water";
 
 export interface BuildExecutivePresenceWorldOptions {
   particleScale?: number;
   colors: SceneColors;
   isMobile?: boolean;
+  /** Needed to bake the sky into an environment map for reflections. */
+  renderer?: THREE.WebGLRenderer;
+  /** Shadow map size; 0 turns shadows off. */
+  shadowMapSize?: number;
 }
+
+/** Half-width of the area around the view that receives sun shadows. */
+const SHADOW_EXTENT = 30;
+/** How far ahead of the camera that area is centred. */
+const SHADOW_LOOKAHEAD = 24;
 
 /** Route covered by the camera, south (+z) to north (-z). */
 const ROUTE = { south: 40, north: -170 };
-
-/** Low sun, just right of the view north up the island (behind the skyline in the hero). */
-const SUN_DIRECTION = new THREE.Vector3(0.14, 0.06, -1).normalize();
-
-/**
- * Sky dome: a gradient from the haze colour at the horizon (so it meets the
- * fog seamlessly) to `zenith`, with a soft glow around a low sun. Drawn first,
- * centred on the camera, without depth.
- */
-function createSky(colors: SceneColors) {
-  const uniforms = {
-    uHorizon: { value: new THREE.Color(colors.background) },
-    uZenith: { value: new THREE.Color(colors.zenith) },
-    uSun: { value: new THREE.Color(colors.sun) },
-    uSunDirection: { value: SUN_DIRECTION },
-  };
-  const material = new THREE.ShaderMaterial({
-    uniforms,
-    side: THREE.BackSide,
-    depthTest: false,
-    depthWrite: false,
-    vertexShader: `
-      varying vec3 vDirection;
-      void main() {
-        vDirection = position;
-        // Rotation only: the dome moves with the camera.
-        vec4 clip = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0);
-        gl_Position = vec4(clip.xy, 0.0, clip.w);
-      }
-    `,
-    fragmentShader: `
-      uniform vec3 uHorizon;
-      uniform vec3 uZenith;
-      uniform vec3 uSun;
-      uniform vec3 uSunDirection;
-      varying vec3 vDirection;
-      void main() {
-        vec3 direction = normalize(vDirection);
-        float height = max(direction.y, 0.0);
-        vec3 color = mix(uHorizon, uZenith, smoothstep(0.0, 0.5, height));
-        float toSun = max(dot(direction, uSunDirection), 0.0);
-        // Wide warm band along the horizon on the sun's side, a halo, and a soft disc.
-        float band = pow(toSun, 3.0) * (1.0 - smoothstep(0.0, 0.25, height)) * 0.45;
-        float halo = pow(toSun, 24.0) * 0.55;
-        float disc = smoothstep(0.9988, 0.9996, toSun) * 0.7;
-        color = mix(color, uSun, clamp(band + halo + disc, 0.0, 1.0));
-        gl_FragColor = vec4(color, 1.0);
-        #include <colorspace_fragment>
-      }
-    `,
-  });
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), material);
-  mesh.name = "sky";
-  mesh.frustumCulled = false;
-  mesh.renderOrder = -1000;
-  return {
-    mesh,
-    setColors(next: SceneColors) {
-      uniforms.uHorizon.value.set(next.background);
-      uniforms.uZenith.value.set(next.zenith);
-      uniforms.uSun.value.set(next.sun);
-    },
-  };
-}
 
 function scatter(count: number, fill: (positions: Float32Array, i: number) => void) {
   const positions = new Float32Array(count * 3);
@@ -94,35 +41,68 @@ export function buildExecutivePresenceWorld(
   const root = new THREE.Group();
   root.name = "executive-presence";
 
-  // The floor is the harbour and rivers around the island.
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(400, 400),
-    new THREE.MeshStandardMaterial({
-      color: options.colors.water,
-      roughness: 0.7,
-      metalness: 0.04,
-    })
-  );
+  const shadows = (options.shadowMapSize ?? 0) > 0;
+
+  // The floor is the harbour and rivers around the island: smooth water that
+  // reflects the sky, broken up by ripples.
+  const waterMaterial = new THREE.MeshStandardMaterial({
+    color: options.colors.water,
+    roughness: 0.1,
+    metalness: 0,
+  });
+  addWaterDetail(waterMaterial);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), waterMaterial);
   floor.rotation.x = -Math.PI / 2;
   floor.position.z = (ROUTE.south + ROUTE.north) / 2;
+  floor.receiveShadow = shadows;
   root.add(floor);
 
   const city = buildCity({
     colors: options.colors,
     isMobile: Boolean(options.isMobile),
+    shadows,
   });
   root.add(city.group);
 
-  const sky = createSky(options.colors);
+  // The sky, and the same sky as image-based lighting for every surface.
+  const sky = createSky(options.colors, options.renderer);
   root.add(sky.mesh);
+  // Baked in prepare(), not here: baking and compiling cold shaders would
+  // otherwise freeze the page for seconds on a first visit.
+  scene.environmentIntensity = 0.45;
 
+  // The sun. Its shadow camera follows the view (see beforeRender), so a
+  // single shadow map covers what is on screen.
   const keyLight = new THREE.DirectionalLight(options.colors.keyLight, 1.15);
-  keyLight.position.set(-6, 14, 8);
+  keyLight.position.copy(SUN_DIRECTION).multiplyScalar(60);
+  keyLight.castShadow = shadows;
+  if (shadows) {
+    const size = options.shadowMapSize ?? 2048;
+    keyLight.shadow.mapSize.set(size, size);
+    const shadowCamera = keyLight.shadow.camera;
+    shadowCamera.left = -SHADOW_EXTENT;
+    shadowCamera.right = SHADOW_EXTENT;
+    shadowCamera.top = SHADOW_EXTENT;
+    shadowCamera.bottom = -SHADOW_EXTENT;
+    shadowCamera.near = 1;
+    shadowCamera.far = 160;
+    shadowCamera.updateProjectionMatrix();
+    keyLight.shadow.bias = -0.0004;
+    keyLight.shadow.normalBias = 0.025;
+  }
+  scene.add(keyLight.target);
   const fillLight = new THREE.HemisphereLight(
     options.colors.skyLight,
     options.colors.groundLight,
     0.65
   );
+
+  // Light-space axes, for snapping the shadow camera to whole texels so
+  // shadow edges don't crawl as the camera glides.
+  const lightRight = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), SUN_DIRECTION).normalize();
+  const lightUp = new THREE.Vector3().crossVectors(SUN_DIRECTION, lightRight);
+  const forward = new THREE.Vector3();
+  const focus = new THREE.Vector3();
   const fog = new THREE.FogExp2(options.colors.background, 0.013);
   const background = new THREE.Color(options.colors.background);
   scene.fog = fog;
@@ -164,8 +144,6 @@ export function buildExecutivePresenceWorld(
   const disposables: Array<THREE.BufferGeometry | THREE.Material> = [
     floor.geometry,
     floor.material,
-    sky.mesh.geometry,
-    sky.mesh.material,
     particles.geometry,
     particles.material,
     wisps.geometry,
@@ -181,8 +159,10 @@ export function buildExecutivePresenceWorld(
     particles,
     wisps,
     setColors(colors) {
-      (floor.material as THREE.MeshStandardMaterial).color.set(colors.water);
+      waterMaterial.color.set(colors.water);
       sky.setColors(colors);
+      // Before prepare() has run there is nothing to re-bake yet.
+      if (scene.environment) scene.environment = sky.bake();
       keyLight.color.set(colors.keyLight);
       fillLight.color.set(colors.skyLight);
       fillLight.groundColor.set(colors.groundLight);
@@ -193,8 +173,41 @@ export function buildExecutivePresenceWorld(
       city.setColors(colors);
     },
     setWindowGlow: city.setWindowGlow,
+    async prepare(camera) {
+      const { renderer } = options;
+      if (!renderer) return;
+      await sky.precompile();
+      scene.environment = sky.bake();
+      // The environment map changes every material's shader, so compile
+      // after baking.
+      await renderer.compileAsync(scene, camera);
+    },
+    beforeRender(camera) {
+      if (!shadows) return;
+      camera.getWorldDirection(forward);
+      forward.y = 0;
+      forward.normalize();
+      focus.copy(camera.position).addScaledVector(forward, SHADOW_LOOKAHEAD);
+      focus.y = 0;
+      const texel = (2 * SHADOW_EXTENT) / keyLight.shadow.mapSize.x;
+      const along = focus.dot(SUN_DIRECTION);
+      const a = Math.round(focus.dot(lightRight) / texel) * texel;
+      const b = Math.round(focus.dot(lightUp) / texel) * texel;
+      focus
+        .copy(lightRight)
+        .multiplyScalar(a)
+        .addScaledVector(lightUp, b)
+        .addScaledVector(SUN_DIRECTION, along);
+      keyLight.target.position.copy(focus);
+      keyLight.target.updateMatrixWorld();
+      keyLight.position.copy(focus).addScaledVector(SUN_DIRECTION, 70);
+      keyLight.updateMatrixWorld();
+    },
     dispose() {
       city.dispose();
+      sky.dispose();
+      scene.environment = null;
+      scene.remove(keyLight.target);
       disposables.forEach((item) => item.dispose());
       scene.remove(root, keyLight, fillLight);
     },
