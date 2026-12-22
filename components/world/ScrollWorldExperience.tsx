@@ -34,7 +34,14 @@ const initialProgress: ScrollProgressState = {
 /** Fraction of the viewport height used as the "reading line" for the active chapter. */
 const READING_LINE = 0.35;
 
-export function ScrollWorldExperience() {
+interface ScrollWorldExperienceProps {
+  /** Month the page was rendered, e.g. "Dec 2026". */
+  currentMonth: string;
+}
+
+export function ScrollWorldExperience({
+  currentMonth,
+}: ScrollWorldExperienceProps) {
   const pageRef = useRef<HTMLDivElement>(null);
   const worldProgressRef = useRef<
     ((progress: ScrollProgressState) => void) | null
@@ -166,11 +173,15 @@ export function ScrollWorldExperience() {
         />
         <main id="main" tabIndex={-1} className="outline-none">
           <WorldChapterSections
+            currentMonth={currentMonth}
             reducedMotion={reducedMotion}
             onNavigate={navigateToChapter}
           />
         </main>
-        <WorldFooter onNavigate={navigateToChapter} />
+        <WorldFooter
+          year={currentMonth.split(" ")[1]}
+          onNavigate={navigateToChapter}
+        />
       </div>
     </div>
   );

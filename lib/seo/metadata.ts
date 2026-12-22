@@ -1,119 +1,48 @@
-// SEO Metadata Configuration for CV-TUI
-// Following "Content as Code" constitutional principle
+import type { Metadata } from "next";
+import { personInfo } from "@/lib/data/person";
 
-export interface SiteMetadata {
-  /** Page title displayed in browser tab and search results */
-  title: string;
+/**
+ * Canonical origin. The bare domain redirects to `www`, so canonical and
+ * social URLs use `www` directly. `public/llms.txt` repeats this by hand.
+ */
+export const siteUrl = "https://www.timothychinkl.dev";
 
-  /** Meta description (150-160 chars) for search result snippets */
-  description: string;
+export const siteName = `${personInfo.firstName} ${personInfo.lastName}`;
 
-  /** Canonical URL for the site */
-  url: string;
+export const siteDescription =
+  "Engineering leader with 10+ years in DevOps, platform engineering, and developer experience. Architecting AI-powered platforms and leading cross-functional teams.";
 
-  /** Site name for Open Graph */
-  siteName: string;
-
-  /** Language code (BCP 47 format) */
-  locale: string;
-
-  /** Content type for Open Graph */
-  type: "website" | "profile";
-}
-
-export interface OpenGraphImage {
-  /** Image URL (absolute) */
-  url: string;
-
-  /** Image width in pixels */
-  width: number;
-
-  /** Image height in pixels */
-  height: number;
-
-  /** Alt text for accessibility */
-  alt: string;
-
-  /** MIME type */
-  type: "image/png" | "image/jpeg";
-}
-
-export interface OpenGraphMetadata {
-  /** Title for social preview (can differ from page title) */
-  title: string;
-
-  /** Description for social preview */
-  description: string;
-
-  /** Canonical URL */
-  url: string;
-
-  /** Site name */
-  siteName: string;
-
-  /** Content type */
-  type: "profile" | "website";
-
-  /** Locale */
-  locale: string;
-
-  /** Preview image configuration */
-  images: OpenGraphImage[];
-}
-
-export interface TwitterMetadata {
-  /** Card type */
-  card: "summary" | "summary_large_image";
-
-  /** Title for Twitter card */
-  title: string;
-
-  /** Description for Twitter card */
-  description: string;
-
-  /** Twitter handle (optional) */
-  creator?: string;
-
-  /** Image URL */
-  images: string[];
-}
-
-// Core site metadata
-export const siteMetadata: SiteMetadata = {
-  title: "Timothy Chin | Staff Engineer & Technical Leader",
-  description:
-    "Engineering leader with 12+ years in DevOps, platform engineering, and developer experience. Architecting AI-powered platforms and leading cross-functional teams.",
-  url: "https://timothychinkl.dev",
-  siteName: "Timothy Chin",
-  locale: "en_US",
-  type: "profile",
+const title = `${siteName} | ${personInfo.title}`;
+const ogImage = {
+  url: "/og-image.png",
+  width: 1200,
+  height: 630,
+  alt: `${siteName} - ${personInfo.title}`,
 };
 
-// Open Graph metadata for social sharing
-export const openGraphMetadata: OpenGraphMetadata = {
-  title: "Timothy Chin | Staff Engineer & Technical Leader",
-  description:
-    "Engineering leader with 12+ years in DevOps, platform engineering, and developer experience.",
-  url: "https://timothychinkl.dev",
-  siteName: "Timothy Chin",
-  type: "profile",
-  locale: "en_US",
-  images: [
-    {
-      url: "https://timothychinkl.dev/og-image.png",
-      width: 1200,
-      height: 630,
-      alt: "Timothy Chin - Staff Engineer & Technical Leader",
-      type: "image/jpeg",
-    },
-  ],
-};
-
-// Twitter Card metadata
-export const twitterMetadata: TwitterMetadata = {
-  card: "summary_large_image",
-  title: "Timothy Chin | Staff Engineer & Technical Leader",
-  description:
-    "Engineering leader with 12+ years in DevOps, platform engineering, and developer experience.",
-  images: ["https://timothychinkl.dev/og-image.png"],
+export const siteMetadata: Metadata = {
+  metadataBase: new URL(siteUrl),
+  title,
+  description: siteDescription,
+  icons: {
+    icon: "/favicon.svg",
+  },
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    title,
+    description: siteDescription,
+    url: "/",
+    siteName,
+    type: "website",
+    locale: "en_US",
+    images: [ogImage],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title,
+    description: siteDescription,
+    images: [ogImage],
+  },
 };

@@ -1,74 +1,28 @@
-// JSON-LD Structured Data for SEO
-// Schema.org Person type for rich search results
+import { experienceEntries } from "@/lib/data/experience";
+import { personInfo } from "@/lib/data/person";
+import { siteDescription, siteName, siteUrl } from "@/lib/seo/metadata";
 
-export interface PersonStructuredData {
-  "@context": "https://schema.org";
-  "@type": "Person";
+const currentRole = experienceEntries.find((entry) => !entry.endDate);
 
-  /** Full name */
-  name: string;
-
-  /** Current job title */
-  jobTitle: string;
-
-  /** Professional bio/description */
-  description: string;
-
-  /** Portfolio URL */
-  url: string;
-
-  /** Profile image URL */
-  image?: string;
-
-  /** Email address */
-  email?: string;
-
-  /** Social profile URLs */
-  sameAs: string[];
-
-  /** Current employer */
-  worksFor?: {
-    "@type": "Organization";
-    name: string;
-    url?: string;
-  };
-
-  /** Skills and expertise */
-  knowsAbout: string[];
-
-  /** Location */
-  address?: {
-    "@type": "PostalAddress";
-    addressLocality: string;
-    addressRegion?: string;
-    addressCountry: string;
-  };
-}
-
-// Person structured data constant
-export const personStructuredData: PersonStructuredData = {
+/** Schema.org Person, built from the CV data so the two can't drift apart. */
+const personStructuredData = {
   "@context": "https://schema.org",
   "@type": "Person",
-  name: "Timothy Chin",
-  jobTitle: "Staff Engineer | Technical Leader",
-  description:
-    "Engineering leader with 12+ years of experience across DevOps, platform engineering, and developer experience. Specializing in AI-powered platforms and cross-functional team leadership.",
-  url: "https://timothychinkl.dev",
-  image: "https://timothychinkl.dev/og-image.png",
-  sameAs: [
-    "https://linkedin.com/in/timothychinkl",
-    "https://github.com/timothychinkl",
-  ],
-  worksFor: {
-    "@type": "Organization",
-    name: "Venue.sh",
-  },
+  name: siteName,
+  jobTitle: personInfo.title,
+  description: siteDescription,
+  url: siteUrl,
+  image: personInfo.photo ? `${siteUrl}${personInfo.photo.src}` : undefined,
+  sameAs: [personInfo.linkedIn, personInfo.github].filter(Boolean),
+  worksFor: currentRole
+    ? { "@type": "Organization", name: currentRole.company }
+    : undefined,
   knowsAbout: [
     "DevOps",
     "Platform Engineering",
     "Developer Experience",
     "Kubernetes",
-    "AI/ML",
+    "Generative AI",
     "TypeScript",
     "React",
     "Cloud Architecture",
@@ -82,10 +36,7 @@ export const personStructuredData: PersonStructuredData = {
   },
 };
 
-/**
- * Generate JSON-LD script content for Person schema
- * @returns JSON string ready for inline script tag
- */
+/** JSON-LD for an inline script tag, with `<` escaped so it can't close the tag. */
 export function generatePersonJsonLd(): string {
-  return JSON.stringify(personStructuredData, null, 2);
+  return JSON.stringify(personStructuredData).replace(/</g, "\\u003c");
 }

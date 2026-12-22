@@ -32,6 +32,8 @@ import {
 } from "react";
 
 interface WorldChapterSectionsProps {
+  /** e.g. "Dec 2026"; the end date used for the current role. */
+  currentMonth: string;
   reducedMotion: boolean;
   onNavigate: (id: string) => void;
 }
@@ -58,10 +60,13 @@ function parseMonthYear(value?: string): Date | null {
   return new Date(yearNumber, monthIndex, 1);
 }
 
-function formatDuration(entry: ExperienceEntry): string | null {
+function formatDuration(
+  entry: ExperienceEntry,
+  currentMonth: string,
+): string | null {
   const start = parseMonthYear(entry.startDate);
-  const end = parseMonthYear(entry.endDate) ?? new Date();
-  if (!start) return null;
+  const end = parseMonthYear(entry.endDate ?? currentMonth);
+  if (!start || !end) return null;
   // Inclusive of the starting month, as is conventional on CVs.
   const months =
     (end.getFullYear() - start.getFullYear()) * 12 +
@@ -206,6 +211,7 @@ function CopyEmailButton({ email }: { email: string }) {
 /* -------------------------------------------------------------------------- */
 
 export function WorldChapterSections({
+  currentMonth,
   reducedMotion,
   onNavigate,
 }: WorldChapterSectionsProps) {
@@ -489,7 +495,7 @@ export function WorldChapterSections({
 
           <ol className="space-y-12 sm:space-y-14">
             {experienceEntries.map((entry) => {
-              const duration = formatDuration(entry);
+              const duration = formatDuration(entry, currentMonth);
               const isCurrent = !entry.endDate;
               return (
                 <li

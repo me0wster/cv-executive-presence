@@ -9,10 +9,11 @@ import {
 import { personInfo } from "@/lib/data/person";
 
 interface WorldFooterProps {
+  year: string;
   onNavigate: (index: number) => void;
 }
 
-export function WorldFooter({ onNavigate }: WorldFooterProps) {
+export function WorldFooter({ year, onNavigate }: WorldFooterProps) {
   const name = `${personInfo.firstName} ${personInfo.lastName}`;
   const socials = [
     { label: "Email", href: `mailto:${personInfo.email}`, Icon: MailIcon },
@@ -24,7 +25,7 @@ export function WorldFooter({ onNavigate }: WorldFooterProps) {
     <footer className="world-footer relative z-10 px-4 pb-8 sm:px-6 lg:px-8">
       <div className="world-scrim mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-5 py-4 sm:flex-row sm:px-6">
         <p className="text-xs tracking-[0.16em] text-[var(--world-bone-dim)]">
-          © {new Date().getFullYear()} {name}
+          © {year} {name}
         </p>
 
         <div className="flex items-center gap-2">

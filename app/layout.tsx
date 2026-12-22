@@ -3,6 +3,7 @@ import { Playfair_Display, Inter } from "next/font/google";
 import type React from "react";
 
 import { PHProvider } from "./providers";
+import { siteMetadata } from "@/lib/seo/metadata";
 import { buildThemeCss, buildThemeInitScript } from "@/lib/theme/themes";
 
 import "./globals.css";
@@ -24,42 +25,7 @@ const inter = Inter({
   weight: ["400", "500", "600", "700"],
 });
 
-export const metadata: Metadata = {
-  metadataBase: new URL("https://timothychin.com"),
-  title: "Timothy Chin | Software Engineer",
-  description:
-    "Senior Software Engineer specializing in building elegant solutions to complex problems. Expert in React, TypeScript, Node.js, and cloud architecture.",
-  icons: {
-    icon: "/favicon.svg",
-  },
-  alternates: {
-    canonical: "https://timothychin.com",
-  },
-  openGraph: {
-    title: "Timothy Chin | Software Engineer",
-    description:
-      "Senior Software Engineer specializing in building elegant solutions to complex problems.",
-    url: "https://timothychin.com",
-    siteName: "Timothy Chin",
-    type: "website",
-    locale: "en_US",
-    images: [
-      {
-        url: "/og-image.png",
-        width: 1200,
-        height: 630,
-        alt: "Timothy Chin - Software Engineer",
-      },
-    ],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Timothy Chin | Software Engineer",
-    description:
-      "Senior Software Engineer specializing in building elegant solutions to complex problems.",
-    images: ["/og-image.png"],
-  },
-};
+export const metadata: Metadata = siteMetadata;
 
 // Every theme is light; the browser chrome colour is updated client-side when
 // the theme changes.

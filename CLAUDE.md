@@ -2,7 +2,7 @@
 
 # CV – Executive Presence
 
-Single-page personal CV for Timothy Chin (timothychin.com). One scroll-driven page: a fixed Three.js "world" canvas (a stylised Manhattan flyover) sits behind six frosted-glass content sections (hero, about, experience, skills, projects, contact). Light-only palette with switchable colour themes (default "Classic": golden-hour peach with burgundy accent). The hero and contact sections are "bold" panels (deep accent gradient, light text) that bookend the page; the sections between are frosted glass. Playfair Display headings, Inter body.
+Single-page personal CV for Timothy Chin (timothychinkl.dev). One scroll-driven page: a fixed Three.js "world" canvas (a stylised Manhattan flyover) sits behind six frosted-glass content sections (hero, about, experience, skills, projects, contact). Light-only palette with switchable colour themes (default "Classic": golden-hour peach with burgundy accent). The hero and contact sections are "bold" panels (deep accent gradient, light text) that bookend the page; the sections between are frosted glass. Playfair Display headings, Inter body.
 
 ## Commands
 
@@ -27,7 +27,7 @@ Package manager is pnpm. There is no test suite.
   - `scene/build-executive-presence-world.ts` – lights, shadows, particles; wires up the sky and water. The key light casts shadows (desktop only, `quality.shadows` in `world-config.ts`); its shadow camera follows the view each frame via `beforeRender`.
   - `scene/sky.ts` – sky shader (horizon = fog colour, sun glow, clouds) and `SUN_DIRECTION`. It is also baked into `scene.environment` for reflections, re-baked on theme change.
   - `scene/water.ts` – small ripple normals for the river.
-- `lib/seo/` – metadata and JSON-LD helpers
+- `lib/seo/` – `metadata.ts` (`siteUrl` and all page metadata; the only place the domain is set, apart from `public/llms.txt`) and `structured-data.ts` (JSON-LD, built from `lib/data/`)
 
 ## Conventions and gotchas
 
@@ -39,6 +39,7 @@ Package manager is pnpm. There is no test suite.
 - Bold panels: `<WorldContentSurface tone="bold">`. Their colours (`--world-block-*`) come from `getBlockColors()` in `themes.ts`, which darkens the panel and lightens the text until everything passes AA, so a new theme needs no hand-tuning. The panel re-points the theme tokens locally, so inside it use the usual tokens, and `bg-[var(--world-raised)]` / `--world-card-bg` instead of `bg-white/…`.
 - The canvas is shown at near full strength (opacity 0.9), so any text placed directly on the scene (outside a panel) needs a `.world-scrim` backing to stay readable.
 - Startup: the runtime renders nothing until `world.prepare()` has baked the sky and compiled every shader with `renderer.compileAsync`; the canvas then fades in (`data-ready`). Don't render or bake synchronously during the build: cold shader compiles froze the page for ~2.5 s on a first visit.
+- Never call `new Date()` while rendering a client component: the page is prerendered, so it causes hydration mismatches. `app/page.tsx` passes `currentMonth` down and revalidates daily.
 - Honour `prefers-reduced-motion`: the canvas is not rendered and animations are disabled.
 - Keep `aria-hidden` on purely decorative elements, add `sr-only` text for links that open a new tab, and keep the `world-focus` focus style on interactive elements.
 - Visual changes: take screenshots at 1440×900 and 390×844 before and after. A Chromium build is in `~/Library/Caches/ms-playwright/`.
