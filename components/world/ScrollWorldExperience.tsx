@@ -19,16 +19,9 @@ const ScrollWorldCanvas = dynamic(
 );
 
 const initialProgress: ScrollProgressState = {
-  exact: 0,
   smooth: 0,
-  index: 0,
-  next: 0,
-  localExact: 0,
   smoothIndex: 0,
   smoothNext: 0,
-  localSmooth: 0,
-  direction: 0,
-  anchors: [],
 };
 
 /** Fraction of the viewport height used as the "reading line" for the active chapter. */
@@ -161,7 +154,6 @@ export function ScrollWorldExperience({
       <ScrollWorldCanvas
         progressSinkRef={worldProgressRef}
         latestProgressRef={latestProgressRef}
-        reducedMotion={reducedMotion}
         enabled={!reducedMotion}
       />
 

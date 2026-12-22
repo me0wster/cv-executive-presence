@@ -20,7 +20,6 @@ export const personInfo: PersonInfo = {
     "Cloud Architecture",
     "System Design",
   ],
-  location: "",
   email: "timothyckl@gmail.com",
   linkedIn: "https://www.linkedin.com/in/timothychinkl",
   github: "https://github.com/me0wster",

@@ -11,14 +11,12 @@ interface ScrollWorldCanvasProps {
     ((progress: ScrollProgressState) => void) | null
   >;
   latestProgressRef: React.MutableRefObject<ScrollProgressState | null>;
-  reducedMotion: boolean;
   enabled: boolean;
 }
 
 export function ScrollWorldCanvas({
   progressSinkRef,
   latestProgressRef,
-  reducedMotion,
   enabled,
 }: ScrollWorldCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -34,11 +32,10 @@ export function ScrollWorldCanvas({
   }, [theme]);
 
   useEffect(() => {
-    if (!enabled || reducedMotion || !canvasRef.current) return;
+    if (!enabled || !canvasRef.current) return;
 
     const runtime = createWorldRuntime({
       canvas: canvasRef.current,
-      reducedMotion,
       colors: getSceneColors(getTheme(themeRef.current)),
     });
     runtimeRef.current = runtime;
@@ -70,9 +67,9 @@ export function ScrollWorldCanvas({
       runtime.dispose();
       runtimeRef.current = null;
     };
-  }, [enabled, latestProgressRef, progressSinkRef, reducedMotion]);
+  }, [enabled, latestProgressRef, progressSinkRef]);
 
-  if (!enabled || reducedMotion) return null;
+  if (!enabled) return null;
 
   return (
     <canvas

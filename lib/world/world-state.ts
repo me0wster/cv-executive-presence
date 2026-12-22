@@ -1,6 +1,5 @@
-import * as THREE from "three";
 import { clamp, lerp } from "@/lib/world/math";
-import type { WorldChapter, WorldChapterState } from "@/lib/world/types";
+import type { WorldChapter } from "@/lib/world/types";
 
 export interface InterpolatedWorldState {
   fog: number;
@@ -8,7 +7,6 @@ export interface InterpolatedWorldState {
   practicals: number;
   particles: number;
   windows: number;
-  gradeMix: number;
 }
 
 export function interpolateWorldState(
@@ -27,21 +25,5 @@ export function interpolateWorldState(
     practicals: lerp(current.practicals, next.practicals, local),
     particles: lerp(current.particles, next.particles, local),
     windows: lerp(current.windows, next.windows, local),
-    gradeMix: gradeToNumber(current.grade, next.grade, local),
   };
-}
-
-function gradeToNumber(
-  from: WorldChapterState["grade"],
-  to: WorldChapterState["grade"],
-  t: number
-): number {
-  const map = { warm: 0, neutral: 0.5, cool: 1 } as const;
-  return lerp(map[from], map[to], t);
-}
-
-export function gradeTint(gradeMix: number): THREE.ColorRepresentation {
-  if (gradeMix < 0.33) return 0xfff1e8;
-  if (gradeMix > 0.66) return 0xdce7f2;
-  return 0xf3ece4;
 }

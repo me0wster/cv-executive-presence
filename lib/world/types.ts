@@ -20,7 +20,6 @@ export interface WorldChapterState {
   particles: number;
   /** How lit the city's windows are, 0–1; rises towards dusk as you scroll. */
   windows: number;
-  grade: "warm" | "neutral" | "cool";
 }
 
 export interface WorldChapterCopy {
@@ -39,31 +38,21 @@ export interface WorldChapter {
 }
 
 export interface ScrollProgressState {
-  exact: number;
   smooth: number;
-  index: number;
-  next: number;
-  localExact: number;
   smoothIndex: number;
   smoothNext: number;
-  localSmooth: number;
-  direction: number;
-  anchors: number[];
 }
 
 export interface QualityProfile {
   dpr: number;
   shadows: number;
   particles: number;
-  post: "lite" | "full";
 }
 
 export interface WorldRuntimeHandles {
   dispose: () => void;
   resize: () => void;
   update: (progress: ScrollProgressState) => void;
-  render: () => void;
-  setReducedMotion: (value: boolean) => void;
   setPointer: (x: number, y: number) => void;
   setColors: (colors: SceneColors) => void;
 }

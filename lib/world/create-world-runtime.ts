@@ -8,7 +8,6 @@ import type { ScrollProgressState, WorldRuntimeHandles } from "@/lib/world/types
 
 export interface CreateWorldRuntimeOptions {
   canvas: HTMLCanvasElement;
-  reducedMotion?: boolean;
   colors: SceneColors;
 }
 
@@ -21,7 +20,6 @@ export function createWorldRuntime(
 ): WorldRuntimeHandles {
   const { chapters, quality: qualityConfig, buildWorld } = worldConfig;
 
-  let reducedMotion = Boolean(options.reducedMotion);
   let running = true;
   let clock = 0;
   let lastTime = 0;
@@ -31,16 +29,9 @@ export function createWorldRuntime(
   let targetPointerY = 0;
   let activityUntil = 0;
   let progress: ScrollProgressState = {
-    exact: 0,
     smooth: 0,
-    index: 0,
-    next: 0,
-    localExact: 0,
     smoothIndex: 0,
     smoothNext: 0,
-    localSmooth: 0,
-    direction: 0,
-    anchors: [],
   };
 
   const isMobile = () => window.innerWidth < 768;
@@ -126,9 +117,6 @@ export function createWorldRuntime(
     // A strong low sun against a cool, softer sky fill: golden-hour contrast.
     world.keyLight.intensity = 1.8 * state.key;
     world.fillLight.intensity = 0.28 + state.practicals * 0.2;
-    world.practicalLights.forEach((light, index) => {
-      light.intensity = 1.4 * state.practicals * (0.85 + (index % 3) * 0.08);
-    });
     const particleMaterial = world.particles.material as THREE.PointsMaterial;
     // Kept faint: a hint of dust in the low sun, not snow.
     particleMaterial.opacity = 0.05 + state.particles * 0.12;
@@ -239,24 +227,6 @@ export function createWorldRuntime(
         nextProgress.smoothNext !== progress.smoothNext;
       progress = nextProgress;
       if (smoothChanged || indexChanged) wake();
-    },
-    render() {
-      if (!ready) return;
-      cameraRig.apply(progress.smooth, {
-        x: targetPointerX,
-        y: targetPointerY,
-      });
-      applyWorldState();
-      world.beforeRender(camera);
-      renderer.render(scene, camera);
-    },
-    setReducedMotion(value: boolean) {
-      reducedMotion = value;
-      if (reducedMotion) {
-        running = false;
-        cancelAnimationFrame(frame);
-        frame = 0;
-      }
     },
     setColors(colors: SceneColors) {
       world.setColors(colors);

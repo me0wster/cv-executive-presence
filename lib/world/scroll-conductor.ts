@@ -1,36 +1,24 @@
 import { clamp, damp } from "@/lib/world/math";
 import type { ScrollProgressState } from "@/lib/world/types";
 
+/** How quickly the camera catches up with the scroll position. */
+const DAMPING = 5.2;
+
 export interface ScrollConductorOptions {
   sections: HTMLElement[];
-  damping?: number;
   reducedMotion?: boolean;
   onUpdate?: (state: ScrollProgressState) => void;
-  onChapterChange?: (index: number, state: ScrollProgressState) => void;
-  getScrollY?: () => number;
 }
 
 export interface ScrollConductor {
-  start: () => ScrollConductor;
-  stop: () => void;
+  start: () => void;
   destroy: () => void;
-  measure: () => number[];
-  read: () => void;
-  getState: () => ScrollProgressState;
-  progressAt: (y: number) => number;
-  goTo: (index: number, behavior?: ScrollBehavior) => void;
-  setReducedMotion: (value: boolean) => void;
 }
 
 function segment(progress: number, count: number) {
   const last = count - 1;
   const index = clamp(Math.floor(progress), 0, last);
-  const next = Math.min(last, index + 1);
-  return {
-    index,
-    next,
-    local: next === index ? 0 : clamp(progress - index, 0, 1),
-  };
+  return { index, next: Math.min(last, index + 1) };
 }
 
 export function createScrollConductor(
@@ -41,20 +29,12 @@ export function createScrollConductor(
     throw new Error("createScrollConductor requires sections");
   }
 
-  const damping = Number.isFinite(options.damping) ? options.damping! : 5.2;
-  let reduce = Boolean(options.reducedMotion);
+  const reduce = Boolean(options.reducedMotion);
   const onUpdate = options.onUpdate ?? (() => undefined);
-  const onChapterChange = options.onChapterChange ?? (() => undefined);
-  const getY =
-    options.getScrollY ??
-    (() => window.scrollY || window.pageYOffset || 0);
 
   let anchors: number[] = [];
   let exact = 0;
   let smooth = 0;
-  let direction = 0;
-  let previousY = 0;
-  let active = -1;
   let running = false;
   let frame = 0;
   let lastTime = 0;
@@ -85,7 +65,6 @@ export function createScrollConductor(
     }
 
     dirty = true;
-    return anchors.slice();
   }
 
   function progressAt(y: number) {
@@ -104,28 +83,16 @@ export function createScrollConductor(
   }
 
   function state(): ScrollProgressState {
-    const exactSegment = segment(exact, sections.length);
     const smoothSegment = segment(smooth, sections.length);
     return {
-      exact,
       smooth,
-      index: exactSegment.index,
-      next: exactSegment.next,
-      localExact: exactSegment.local,
       smoothIndex: smoothSegment.index,
       smoothNext: smoothSegment.next,
-      localSmooth: smoothSegment.local,
-      direction,
-      anchors,
     };
   }
 
   function readScroll() {
-    const y = getY();
-    const delta = y - previousY;
-    if (Math.abs(delta) > 0.25) direction = delta > 0 ? 1 : -1;
-    previousY = y;
-    exact = progressAt(y);
+    exact = progressAt(window.scrollY);
     dirty = true;
   }
 
@@ -135,18 +102,12 @@ export function createScrollConductor(
     lastTime = now;
 
     const previousSmooth = smooth;
-    smooth = reduce ? exact : damp(smooth, exact, damping, dt);
+    smooth = reduce ? exact : damp(smooth, exact, DAMPING, dt);
     if (Math.abs(smooth - exact) < 0.0001) smooth = exact;
-
-    const nextState = state();
-    if (nextState.index !== active) {
-      active = nextState.index;
-      onChapterChange(active, nextState);
-    }
 
     if (dirty || smooth !== previousSmooth) {
       dirty = false;
-      onUpdate(nextState);
+      onUpdate(state());
     }
 
     frame = requestAnimationFrame(tick);
@@ -176,12 +137,11 @@ export function createScrollConductor(
   }
 
   function start() {
-    if (running) return api;
+    if (running) return;
     running = true;
     measure();
-    previousY = getY();
-    exact = progressAt(previousY);
-    smooth = reduce ? exact : exact;
+    exact = progressAt(window.scrollY);
+    smooth = exact;
 
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onResize, { passive: true });
@@ -198,10 +158,8 @@ export function createScrollConductor(
       sections.forEach((section) => resizeObserver!.observe(section));
     }
 
-    active = -1;
     lastTime = 0;
     frame = requestAnimationFrame(tick);
-    return api;
   }
 
   function stop() {
@@ -220,32 +178,5 @@ export function createScrollConductor(
     resizeObserver = null;
   }
 
-  function setReducedMotion(value: boolean) {
-    reduce = Boolean(value);
-    if (reduce) smooth = exact;
-    dirty = true;
-  }
-
-  function goTo(index: number, behavior: ScrollBehavior = "smooth") {
-    if (!anchors.length) measure();
-    index = clamp(Math.round(index), 0, anchors.length - 1);
-    window.scrollTo({
-      top: anchors[index],
-      behavior: reduce ? "auto" : behavior,
-    });
-  }
-
-  const api: ScrollConductor = {
-    start,
-    stop,
-    destroy: stop,
-    measure,
-    read: readScroll,
-    getState: state,
-    progressAt,
-    goTo,
-    setReducedMotion,
-  };
-
-  return api;
+  return { start, destroy: stop };
 }

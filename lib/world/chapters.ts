@@ -1,10 +1,5 @@
 import { aboutContent, personInfo } from "@/lib/data/person";
-import { sections } from "@/lib/data/sections";
 import type { WorldChapter } from "@/lib/world/types";
-
-function sectionTitle(id: string) {
-  return sections.find((s) => s.id === id)?.title ?? id;
-}
 
 export const worldChapters: WorldChapter[] = [
   {
@@ -32,12 +27,11 @@ export const worldChapters: WorldChapter[] = [
       practicals: 0.2,
       particles: 0.12,
       windows: 0.12,
-      grade: "warm",
     },
   },
   {
     id: "about",
-    label: sectionTitle("about"),
+    label: "About",
     scrollWeight: 0.85,
     copy: {
       eyebrow: "Who I Am",
@@ -60,12 +54,11 @@ export const worldChapters: WorldChapter[] = [
       practicals: 0.25,
       particles: 0.14,
       windows: 0.18,
-      grade: "warm",
     },
   },
   {
     id: "experience",
-    label: sectionTitle("experience"),
+    label: "Experience",
     scrollWeight: 1,
     copy: {
       eyebrow: "Career Journey",
@@ -88,12 +81,11 @@ export const worldChapters: WorldChapter[] = [
       practicals: 0.3,
       particles: 0.16,
       windows: 0.28,
-      grade: "neutral",
     },
   },
   {
     id: "skills",
-    label: sectionTitle("skills"),
+    label: "Skills",
     scrollWeight: 0.9,
     copy: {
       eyebrow: "Expertise",
@@ -116,12 +108,11 @@ export const worldChapters: WorldChapter[] = [
       practicals: 0.35,
       particles: 0.15,
       windows: 0.4,
-      grade: "warm",
     },
   },
   {
     id: "projects",
-    label: sectionTitle("projects"),
+    label: "Projects",
     scrollWeight: 0.9,
     copy: {
       eyebrow: "Selected Work",
@@ -144,12 +135,11 @@ export const worldChapters: WorldChapter[] = [
       practicals: 0.28,
       particles: 0.12,
       windows: 0.55,
-      grade: "neutral",
     },
   },
   {
     id: "contact",
-    label: sectionTitle("contact"),
+    label: "Contact",
     scrollWeight: 0.8,
     copy: {
       eyebrow: "Get in Touch",
@@ -172,7 +162,6 @@ export const worldChapters: WorldChapter[] = [
       practicals: 0.22,
       particles: 0.1,
       windows: 0.85,
-      grade: "warm",
     },
   },
 ];

@@ -154,7 +154,6 @@ export function buildExecutivePresenceWorld(
     root,
     keyLight,
     fillLight,
-    practicalLights: [],
     fog,
     particles,
     wisps,

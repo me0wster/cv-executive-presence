@@ -13,7 +13,6 @@ export interface PersonInfo {
   title: string;
   tagline: string;
   animatedSkills: string[];
-  location: string;
   email: string;
   linkedIn?: string;
   github?: string;
@@ -22,27 +21,6 @@ export interface PersonInfo {
     alt: string;
   };
   monogram?: string;
-}
-
-// ============================================================================
-// Sections & Navigation
-// ============================================================================
-
-export interface Section {
-  id: string;
-  title: string;
-  subtitle?: string;
-  tagline?: string;
-  isVisible: boolean;
-  order: number;
-}
-
-export interface NavigationItem {
-  id: string;
-  label: string;
-  href: string;
-  isPrimary?: boolean;
-  order: number;
 }
 
 // ============================================================================
@@ -76,10 +54,6 @@ export interface ProjectEntry {
   url?: string;
   sourceUrl?: string;
   sourceType?: SourcePlatform;
-  image?: {
-    src: string;
-    alt: string;
-  };
   featured: boolean;
   order: number;
 }
@@ -100,46 +74,4 @@ export interface SkillCategory {
   name: string;
   skills: Skill[];
   order: number;
-}
-
-// ============================================================================
-// Theme
-// ============================================================================
-
-export type ThemeMode = "light" | "dark" | "system";
-
-export interface ThemeConfig {
-  mode: ThemeMode;
-  primaryColor: string;
-  fontSerif: string;
-  fontSans: string;
-}
-
-// ============================================================================
-// Component Props
-// ============================================================================
-
-export interface SectionContainerProps {
-  id: string;
-  title: string;
-  subtitle?: string;
-  tagline?: string;
-  children: React.ReactNode;
-  className?: string;
-}
-
-export interface EntranceAnimationProps {
-  children: React.ReactNode;
-  delay?: number;
-  duration?: number;
-  direction?: "up" | "down" | "left" | "right";
-  disabled?: boolean;
-  className?: string;
-}
-
-export interface NavigationProps {
-  items: NavigationItem[];
-  activeSection?: string;
-  onNavigate?: (sectionId: string) => void;
-  className?: string;
 }
