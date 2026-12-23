@@ -30,8 +30,6 @@ export interface SceneColors {
   keyLight: string;
   skyLight: string;
   groundLight: string;
-  particles: string;
-  wisps: string;
   /** Top of the sky; the horizon is `background`, so it meets the fog. */
   zenith: string;
   /** Glow around the low sun. */
@@ -100,22 +98,20 @@ export const themes: ThemeDefinition[] = [
     accent: "#861B13",
     accentStrong: "#2A2724",
     accentForeground: "#FAFAFA",
-    // Hand-tuned golden hour: warm haze at the horizon under a clear blue
-    // sky, a low orange sun, and cool blue light in the shadows.
+    // Hand-tuned: a crisp autumn afternoon, with a trace of the theme's cream
+    // in the haze and the sunlight.
     scene: {
-      background: "#EFCDB2",
-      paper: "#FFF0E2",
-      keyLight: "#FFC089",
-      skyLight: "#B7C9E2",
-      groundLight: "#A88F7C",
-      particles: "#D9A06A",
-      wisps: "#FAE0CF",
-      zenith: "#86A6D0",
-      sun: "#FFCF8F",
-      water: "#4F6378",
+      background: "#D6DFE7",
+      paper: "#FFF6EC",
+      keyLight: "#FFEFD9",
+      skyLight: "#B9CFEE",
+      groundLight: "#8E877C",
+      zenith: "#4F86C6",
+      sun: "#FFF1D6",
+      water: "#40656B",
       park: "#7A975A",
-      foliage: "#4B6838",
-      windows: "#FFB25E",
+      foliage: "#5C6B34",
+      windows: "#FFC47A",
     },
     block: { accent: "#F2B880" },
   },
@@ -284,23 +280,24 @@ export function getBlockColors(theme: ThemeDefinition): BlockColors {
 
 /** Scene colours, derived from the palette unless the theme overrides them. */
 export function getSceneColors(theme: ThemeDefinition): SceneColors {
-  const [s0, s1, s2] = theme.stops;
-  const background = mix(theme.ink, s1, 0.22);
+  const [s0, s1] = theme.stops;
+  // Daylight, tinted: the haze takes most of the theme's colour, the sky and
+  // the sunlight a little.
+  const tint = mix(theme.ink, s1, 0.4);
+  const background = mix("#D6DFE7", tint, 0.42);
   const derived: SceneColors = {
     background,
     paper: mix("#FFFFFF", s0, 0.45),
-    keyLight: mix("#FFE4C4", s0, 0.35),
-    skyLight: mix("#BCCDE4", s0, 0.35),
-    groundLight: mix(theme.ink, s1, 0.5),
-    particles: mix(theme.ink, s2, 0.55),
-    wisps: mix(theme.ink, s1, 0.45),
-    zenith: mix("#A3B9D8", background, 0.4),
-    sun: mix("#FFE7C4", s1, 0.3),
+    keyLight: mix("#FFF0DC", s0, 0.3),
+    skyLight: mix("#B9CFEE", s0, 0.2),
+    groundLight: mix("#8E877C", tint, 0.15),
+    zenith: mix("#4F86C6", tint, 0.18),
+    sun: mix("#FFF1D6", s1, 0.2),
     // The city's real-world colours (river, park), pulled a little towards
     // the haze so they sit in the theme's light.
-    water: mix("#52667A", background, 0.2),
-    park: mix("#7A975A", background, 0.18),
-    foliage: mix("#4B6838", background, 0.1),
+    water: mix("#40656B", tint, 0.12),
+    park: mix("#7A975A", tint, 0.12),
+    foliage: mix("#5C6B34", tint, 0.08),
     windows: mix("#FFC47A", s1, 0.25),
   };
   return { ...derived, ...theme.scene };

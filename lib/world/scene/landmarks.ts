@@ -226,7 +226,6 @@ export interface LandmarkMaterials {
   steel: THREE.Material;
   copper: THREE.Material;
   cable: THREE.LineBasicMaterial;
-  depth: THREE.Material;
 }
 
 export function buildLandmarks(data: CityData, materials: LandmarkMaterials, shadows: boolean) {
@@ -240,7 +239,6 @@ export function buildLandmarks(data: CityData, materials: LandmarkMaterials, sha
     mesh.rotation.y = site.turn ?? 0;
     mesh.castShadow = shadows;
     mesh.receiveShadow = shadows;
-    mesh.customDepthMaterial = materials.depth;
     group.add(mesh);
     geometries.push(geometry);
   };

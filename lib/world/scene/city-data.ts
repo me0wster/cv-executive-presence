@@ -10,7 +10,7 @@ export const METRES_PER_UNIT = 45;
 export const HEIGHT_STRETCH = 1.25;
 
 const DATA_URL = "/world/manhattan.bin";
-const DATA_VERSION = 1;
+const DATA_VERSION = 3;
 
 /** Material kinds, in the order the build script numbers them. */
 export const KINDS = ["glass", "stone", "brick", "brownstone", "plain"] as const;
@@ -35,6 +35,31 @@ export interface CityBoxes {
   openRoof: Uint8Array;
   /** Index into `palette`. */
   colour: Uint8Array;
+}
+
+/** Kinds of wall, as the build script numbers them. */
+export const WALL = { windows: 0, blank: 1, hidden: 2 } as const;
+
+/** Buildings with their real outline, from one height to another. */
+export interface CityPrisms {
+  count: number;
+  bottom: Float32Array;
+  top: Float32Array;
+  kind: Uint8Array;
+  /** Built since the aerial photographs were taken. */
+  isNew: Uint8Array;
+  openRoof: Uint8Array;
+  colour: Uint8Array;
+  /** 0–255, the same for every part of a building. */
+  seed: Uint8Array;
+  /** Rings (outline, then courtyards) of prism i: firstRing[i] to firstRing[i + 1]. */
+  firstRing: Uint32Array;
+  /** Points of ring r: firstPoint[r] to firstPoint[r + 1]. */
+  firstPoint: Uint32Array;
+  x: Float32Array;
+  z: Float32Array;
+  /** The wall from each point to the next in its ring. */
+  wall: Uint8Array;
 }
 
 export type Outline = Array<[number, number]>;
@@ -63,6 +88,7 @@ export interface BridgeSite {
 }
 
 export interface CityData {
+  prisms: CityPrisms;
   boxes: CityBoxes;
   /** sRGB 0–255. */
   palette: Array<[number, number, number]>;
@@ -78,7 +104,7 @@ export interface CityData {
 
 interface Header {
   version: number;
-  quant: { x0: number; y0: number; step: number; size: number; turns: number };
+  quant: { x0: number; y0: number; step: number; size: number; turns: number; fine: number };
   manhattanRings: number;
   palette: Array<[number, number, number]>;
   bridges: Array<Omit<BridgeSite, "z" | "stone"> & { y: number; stone?: boolean }>;
@@ -100,7 +126,7 @@ function decode(buffer: ArrayBuffer): CityData {
   const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, headerLength))) as Header;
   if (header.version !== DATA_VERSION) throw new Error(`Unknown city data version ${header.version}`);
   const body = 4 + headerLength;
-  const { x0, y0, step, size, turns } = header.quant;
+  const { x0, y0, step, size, turns, fine } = header.quant;
   const U = METRES_PER_UNIT;
 
   const bytes = (name: string) => {
@@ -135,10 +161,52 @@ function decode(buffer: ArrayBuffer): CityData {
     });
   };
 
+  /** Running totals, starting at 0. */
+  const totals = (counts: Uint8Array) => {
+    const out = new Uint32Array(counts.length + 1);
+    counts.forEach((count, i) => {
+      out[i + 1] = out[i] + count;
+    });
+    return out;
+  };
+
+  const prisms = (): CityPrisms => {
+    const look = bytes("prismKind");
+    const count = look.length;
+    const firstRing = totals(bytes("prismRings"));
+    const firstPoint = totals(bytes("ringLengths"));
+    const x = read("pointDX", (v) => v - 32768);
+    const z = read("pointDY", (v) => v - 32768);
+    const startX = read("prismX", (v) => x0 + v * step);
+    const startY = read("prismY", (v) => y0 + v * step);
+    // Undo the point-to-point steps.
+    for (let i = 0; i < count; i += 1) {
+      let [px, py] = [0, 0];
+      for (let p = firstPoint[firstRing[i]]; p < firstPoint[firstRing[i + 1]]; p += 1) {
+        px += x[p];
+        py += z[p];
+        x[p] = (startX[i] + px * fine) / U;
+        z[p] = -(startY[i] + py * fine) / U;
+      }
+    }
+    return {
+      count, firstRing, firstPoint, x, z,
+      bottom: read("prismBottom", height),
+      top: read("prismTop", height),
+      kind: look.map((v) => v & 7),
+      isNew: look.map((v) => (v >> 3) & 1),
+      openRoof: look.map((v) => (v >> 4) & 1),
+      colour: bytes("prismColour"),
+      seed: bytes("prismSeed"),
+      wall: bytes("pointWall"),
+    };
+  };
+
   const flags = bytes("boxKind");
   const land = outlines("land");
 
   return {
+    prisms: prisms(),
     boxes: {
       count: flags.length,
       x: read("boxX", east),

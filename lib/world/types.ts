@@ -16,8 +16,6 @@ export interface CameraWaypoint {
 export interface WorldChapterState {
   fog: number;
   key: number;
-  practicals: number;
-  particles: number;
   /** How lit the city's windows are, 0–1; rises towards dusk as you scroll. */
   windows: number;
 }
@@ -45,8 +43,8 @@ export interface ScrollProgressState {
 
 export interface QualityProfile {
   dpr: number;
+  /** Width of the shadow map. */
   shadows: number;
-  particles: number;
 }
 
 export interface WorldRuntimeHandles {

@@ -11,15 +11,18 @@
  * - OpenStreetMap (ODbL): tower setbacks and colours, parks, park water, and
  *   New Jersey's shore and buildings.
  *
- * Every building becomes one or more boxes: a position, a size, a turn, a
- * bottom and top, a taper (for spires and pyramid roofs), a material and a
- * colour. The decoder is lib/world/scene/city-data.ts; keep the two in step.
+ * Buildings the camera passes become prisms: their real outline, courtyards
+ * included, from one height to another. Each wall knows whether it has windows,
+ * is a blank party wall, or is hidden by the building next door. Distant
+ * buildings, spires and pitched roofs are boxes: a position, a size, a turn, a
+ * bottom and top and a taper. The decoder is lib/world/scene/city-data.ts; keep the two in step.
  */
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
+import { project } from "./projection.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const CACHE = join(ROOT, "node_modules/.cache/city-data");
@@ -27,23 +30,10 @@ const OUT = join(ROOT, "public/world/manhattan.bin");
 const REFRESH = process.argv.includes("--refresh");
 
 /* -------------------------------------------------------------------------- */
-/* Projection: metres, turned so Manhattan's avenues run along +y (north)     */
+/* Extent, in the turned frame of projection.mjs                              */
 /* -------------------------------------------------------------------------- */
 
-const ORIGIN = { lat: 40.7831, lon: -73.9712 };
-const GRID_TURN = (29 * Math.PI) / 180;
-const M_LON = Math.cos((ORIGIN.lat * Math.PI) / 180) * 111320;
-const M_LAT = 111132;
 const FEET = 0.3048;
-
-function project(lon, lat) {
-  const e = (lon - ORIGIN.lon) * M_LON;
-  const n = (lat - ORIGIN.lat) * M_LAT;
-  return [
-    e * Math.cos(GRID_TURN) - n * Math.sin(GRID_TURN),
-    e * Math.sin(GRID_TURN) + n * Math.cos(GRID_TURN),
-  ];
-}
 
 /** Everything outside this is dropped (metres, in the turned frame). */
 const EXTENT = { x0: -9000, x1: 9000, y0: -16000, y1: 16000 };
@@ -195,6 +185,24 @@ function clip(ring, axis, at, side) {
   return out;
 }
 
+/** Convex hull (monotone chain). */
+function hull(ring) {
+  const points = [...ring].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const half = (list) => {
+    const out = [];
+    for (const p of list) {
+      while (out.length > 1) {
+        const [a, b] = [out[out.length - 2], out[out.length - 1]];
+        if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 0) break;
+        out.pop();
+      }
+      out.push(p);
+    }
+    return out.slice(0, -1);
+  };
+  return [...half(points), ...half(points.reverse())];
+}
+
 const boxArea = (b) => (b.x1 - b.x0) * (b.y1 - b.y0);
 
 /** The turn at which the ring's bounding box is smallest (0–90°). */
@@ -299,6 +307,15 @@ function largestRing(geometry) {
   return rings
     .map((ring) => ring.map(([lon, lat]) => project(lon, lat)))
     .reduce((a, b) => (area(a) >= area(b) ? a : b));
+}
+
+/** A footprint's courtyards. */
+function courtyards(geometry, outer) {
+  const polygons = geometry.type === "MultiPolygon" ? geometry.coordinates : [geometry.coordinates];
+  return polygons
+    .flatMap((polygon) => polygon.slice(1))
+    .map((ring) => ring.map(([lon, lat]) => project(lon, lat)))
+    .filter((ring) => area(ring) > 25 && inside(...ring[0], outer));
 }
 
 const wayRing = (way) => way.geometry.map((p) => project(p.lon, p.lat));
@@ -515,6 +532,7 @@ for (const [features, shore] of [[manhattan.features, false], [outer.features, t
     if (size < 40 || !inExtent(ring[0])) continue;
     footprints.push({
       ring,
+      holes: shore ? [] : courtyards(geometry, ring),
       h,
       size,
       shore,
@@ -558,7 +576,8 @@ for (const way of parts) {
 /* ---------- Boxes ---------- */
 
 const boxes = [];
-const FLAG = { shore: 8, roof: 16 };
+const prisms = [];
+const FLAG = { shore: 8, roof: 16, isNew: 8 };
 
 function pickColour(kind, recorded, seed) {
   if (recorded) return tameColour(recorded);
@@ -582,6 +601,58 @@ function addBox(piece, bottom, top, look, extra = {}) {
   });
 }
 
+const WALL = { windows: 0, blank: 1, hidden: 2 };
+
+/** Every footprint (other than `self`) that a point is in. */
+function neighbour(x, y, self) {
+  const list = index.cells.get(`${Math.floor(x / index.cell)},${Math.floor(y / index.cell)}`) ?? [];
+  return list.find((item) => item !== self && inside(x, y, item.ring));
+}
+
+/** Open, clean and turning the given way (1 anticlockwise, -1 clockwise). */
+function tidy(ring, way, tolerance) {
+  // Start from a corner: simplifying keeps the first point.
+  let corner = 0;
+  const [cx, cy] = centroid(ring);
+  ring.forEach(([x, y], i) => {
+    if (Math.hypot(x - cx, y - cy) > Math.hypot(ring[corner][0] - cx, ring[corner][1] - cy)) corner = i;
+  });
+  const closed = ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1];
+  const open = closed ? ring.slice(0, -1) : ring;
+  corner %= open.length;
+  const turned = [...open.slice(corner), ...open.slice(0, corner), open[corner]];
+  const points = simplify(turned, tolerance).slice(0, -1);
+  return Math.sign(signedArea(points)) === way ? points : points.reverse();
+}
+
+function addPrism(rings, bottom, top, look, { self = null, roof = false } = {}) {
+  const tolerance = top > 60 ? 0.6 : 0.9;
+  const tidied = rings
+    .map((ring, i) => tidy(ring, i === 0 ? 1 : -1, tolerance))
+    .filter((ring, i) => i === 0 || ring.length >= 3)
+    .map((ring) => ring.slice(0, 255));
+  if (tidied[0].length < 3 || top - bottom < 0.5) return;
+  const walls = tidied.map((ring) =>
+    ring.map(([ax, ay], i) => {
+      const [bx, by] = ring[(i + 1) % ring.length];
+      const length = Math.hypot(bx - ax, by - ay) || 1;
+      let covered = 0;
+      let hidden = 0;
+      for (const t of [0.12, 0.5, 0.88]) {
+        const x = ax + (bx - ax) * t + ((by - ay) / length) * 1.3;
+        const y = ay + (by - ay) * t - ((bx - ax) / length) * 1.3;
+        const other = neighbour(x, y, self);
+        if (!other) continue;
+        covered += 1;
+        // Surveyed neighbours may be lower than their recorded height here.
+        if (!other.parts.length && other.h >= top - 0.4 && bottom < 1) hidden += 1;
+      }
+      return hidden === 3 ? WALL.hidden : covered >= 2 && bottom < 30 && top < 75 ? WALL.blank : WALL.windows;
+    })
+  );
+  prisms.push({ seed: self?.bin ?? Math.round(tidied[0][0][0] * 10), rings: tidied, walls, bottom, top, roof, isNew: (self?.year ?? 0) > 2014, ...look });
+}
+
 function addPart(part, base) {
   const { tags, top, bottom, ring } = part;
   const recorded = parseColour(tags["building:colour"]) ?? base.recorded;
@@ -596,8 +667,10 @@ function addPart(part, base) {
     taper = shape === "pyramidal" || shape === "cone" ? 0.04 : shape === "hipped" ? 0.35 : 0.5;
   }
   const wallTop = top - roofHeight;
+  if (wallTop - bottom > 1) {
+    addPrism([ring], bottom, wallTop, look, { self: base.self, roof: roofHeight === 0 && part.size > 150 });
+  }
   for (const piece of toRectangles(ring, 2)) {
-    if (wallTop - bottom > 1) addBox(piece, bottom, wallTop, look, { roof: roofHeight === 0 && part.size > 150 });
     if (roofHeight > 1) {
       const roofColour = parseColour(tags["roof:colour"]);
       addBox(piece, wallTop, top, {
@@ -615,7 +688,7 @@ for (const f of footprints) {
   const recorded = parseColour(f.tags?.["building:colour"]);
   const kind =
     (f.tags && kindFromTags(f.tags, recorded)) ?? materialByBin.get(f.bin) ?? guessKind(f.h, f.year, seed, f.size);
-  const base = { kind, recorded, seed, shore: f.shore };
+  const base = { kind, recorded, seed, shore: f.shore, self: f };
   const look = { kind, colour: pickColour(kind, recorded, seed), shore: f.shore };
 
   // Surveyed parts replace the plain block when they cover most of it.
@@ -630,7 +703,7 @@ for (const f of footprints) {
     withParts += 1;
     const raised = f.parts.map((p) => p.bottom).filter((v) => v > 8 && v < 50);
     const podium = raised.length ? Math.min(...raised) : Math.min(24, ...f.parts.map((p) => p.top * 0.8));
-    toRectangles(f.ring, 2).forEach((piece) => addBox(piece, 0, podium, look));
+    addPrism([f.ring, ...f.holes], 0, podium, look, { self: f });
     f.parts.forEach((part) => addPart(part, base));
     continue;
   }
@@ -640,25 +713,38 @@ for (const f of footprints) {
   const [, north] = f.ring[0];
   const distant = f.shore || north > 4200;
   if (distant && f.size < 90 && f.h < 20) continue;
-  const pieces = toRectangles(f.ring, distant ? 0 : 2);
+  if (distant) {
+    for (const piece of toRectangles(f.ring, 0)) addBox(piece, 0, f.h, look);
+    continue;
+  }
 
-  const largest = pieces.reduce((a, b) => (a.w * a.d >= b.w * b.d ? a : b), pieces[0]);
-  for (const piece of pieces) {
-    const small = Math.min(piece.w, piece.d) < 14;
-    // The 1916 zoning law's setbacks, where nobody has surveyed the real ones.
-    if (piece === largest && f.h > 48 && f.year > 1915 && f.year < 1962 && !small) {
-      const a = f.h * (0.52 + hash(seed, 4) * 0.14);
-      const b = f.h * (0.78 + hash(seed, 5) * 0.08);
-      addBox(piece, 0, a, look);
-      addBox({ ...piece, w: piece.w * 0.8, d: piece.d * 0.82 }, a, b, look);
-      addBox({ ...piece, w: piece.w * 0.56, d: piece.d * 0.6 }, b, f.h, look, { roof: true });
-    } else if (piece === largest && f.h > 60 && !small) {
-      // Later towers: a set-back mechanical floor on top.
-      addBox(piece, 0, f.h - 7, look);
-      addBox({ ...piece, w: piece.w * 0.7, d: piece.d * 0.7 }, f.h - 7, f.h, look);
+  const rings = [f.ring, ...f.holes];
+  const largest = toRectangles(f.ring, 2).reduce((a, b) => (a.w * a.d >= b.w * b.d ? a : b), { w: 0, d: 0 });
+  const small = Math.min(largest.w, largest.d) < 14;
+  // Upper storeys follow the outline where it is simple, and otherwise stand on
+  // its largest wing.
+  const simple = f.holes.length === 0 && f.size > 0.86 * area(hull(f.ring));
+  const setBack = (scale, bottom, top, options) => {
+    if (simple) {
+      const [cx, cy] = centroid(f.ring);
+      addPrism([f.ring.map(([x, y]) => [cx + (x - cx) * scale, cy + (y - cy) * scale])], bottom, top, look, { self: f, ...options });
     } else {
-      addBox(piece, 0, f.h, look, { roof: !f.shore && piece.w * piece.d > 90 });
+      addBox({ ...largest, w: largest.w * scale, d: largest.d * scale }, bottom, top, look, options);
     }
+  };
+  if (f.h > 48 && f.year > 1915 && f.year < 1962 && !small) {
+    // The 1916 zoning law's setbacks, where nobody has surveyed the real ones.
+    const a = f.h * (0.52 + hash(seed, 4) * 0.14);
+    const b = f.h * (0.78 + hash(seed, 5) * 0.08);
+    addPrism(rings, 0, a, look, { self: f });
+    setBack(0.81, a, b);
+    setBack(0.58, b, f.h, { roof: true });
+  } else if (f.h > 60 && !small) {
+    // Later towers: a set-back mechanical floor on top.
+    addPrism(rings, 0, f.h - 7, look, { self: f });
+    setBack(0.7, f.h - 7, f.h);
+  } else {
+    addPrism(rings, 0, f.h, look, { self: f, roof: f.size > 90 });
   }
 }
 
@@ -744,7 +830,7 @@ const trees = [];
   let serial = 1;
   for (const park of parkRings) {
     const b = bounds(park.points);
-    const wanted = Math.min(6200, Math.round(park.size / (park === central ? 480 : b.y0 > 2600 ? 2200 : 700)));
+    const wanted = Math.min(15000, Math.round(park.size / (park === central ? 190 : b.y0 > 2600 ? 1400 : 420)));
     let planted = 0;
     for (let tries = 0; tries < wanted * 5 && planted < wanted; tries += 1) {
       serial += 1;
@@ -812,11 +898,15 @@ const landmarks = {
   liberty: landmark(-74.04447, 40.68925),
 };
 
-const finalBoxes = boxes.filter((box) => {
-  if (box.top - box.bottom < 0.5) return false;
-  const near = (at, reach) => Math.hypot(box.x - at.x, box.y - at.y) < reach;
-  return !(near(landmarks.oneWorldTrade, box.top > 60 ? 52 : 34) || near(landmarks.flatiron, 26) || near(landmarks.liberty, 70));
-});
+/** Makes room for the buildings landmarks.ts models. */
+const clearOfLandmarks = (x, y, top) => {
+  const near = (at, reach) => Math.hypot(x - at.x, y - at.y) < reach;
+  return !(near(landmarks.oneWorldTrade, top > 60 ? 52 : 34) || near(landmarks.flatiron, 26) || near(landmarks.liberty, 70));
+};
+const finalBoxes = boxes.filter((box) => box.top - box.bottom >= 0.5 && clearOfLandmarks(box.x, box.y, box.top));
+const finalPrisms = prisms
+  .map((prism) => ({ ...prism, at: centroid(prism.rings[0]) }))
+  .filter((prism) => clearOfLandmarks(...prism.at, prism.top));
 
 /* -------------------------------------------------------------------------- */
 /* Pack                                                                       */
@@ -826,10 +916,11 @@ const finalBoxes = boxes.filter((box) => {
 // list into chunks for culling.
 const order = (y, x) => Math.floor(-y / 150) * 100000 + x;
 finalBoxes.sort((a, b) => order(a.y, a.x) - order(b.y, b.x));
+finalPrisms.sort((a, b) => order(a.at[1], a.at[0]) - order(b.at[1], b.at[0]));
 trees.sort((a, b) => order(a[1], a[0]) - order(b[1], b[0]));
 streets.sort((a, b) => order(a[1], a[0]) - order(b[1], b[0]));
 
-const QUANT = { x0: -17000, y0: -18000, step: 0.6, size: 0.5, turns: 128 };
+const QUANT = { x0: -17000, y0: -18000, step: 0.6, size: 0.5, turns: 128, fine: 0.25 };
 const qx = (x) => Math.max(0, Math.min(65535, Math.round((x - QUANT.x0) / QUANT.step)));
 const qy = (y) => Math.max(0, Math.min(65535, Math.round((y - QUANT.y0) / QUANT.step)));
 const u16 = (list) => ({ type: "u16", data: Uint16Array.from(list, (v) => Math.max(0, Math.min(65535, Math.round(v)))) });
@@ -845,7 +936,7 @@ const colourKey = (c) => c.join(",");
 /** Reduces the city's colours to 256, merging the rarest into their nearest. */
 const palette = (() => {
   const counts = new Map();
-  for (const { colour } of finalBoxes) counts.set(colourKey(colour), (counts.get(colourKey(colour)) ?? 0) + 1);
+  for (const { colour } of [...finalBoxes, ...finalPrisms]) counts.set(colourKey(colour), (counts.get(colourKey(colour)) ?? 0) + 1);
   const ranked = [...counts].sort((a, b) => b[1] - a[1]).map(([key]) => key.split(",").map(Number));
   const colours = ranked.slice(0, 256);
   const lookup = new Map();
@@ -869,7 +960,42 @@ const land = ringColumns(landRings);
 const park = ringColumns(parkRings);
 const water = ringColumns(waterRings);
 
+// Outlines: the first point of each prism, then steps from point to point.
+const outline = { x: [], y: [], dx: [], dy: [], lengths: [], walls: [] };
+const steps = (v) => Math.round(v / QUANT.fine);
+for (const { rings, walls } of finalPrisms) {
+  const [x, y] = [qx(rings[0][0][0]), qy(rings[0][0][1])];
+  outline.x.push(x);
+  outline.y.push(y);
+  // In fine steps, rounded from the true position, so errors don't add up.
+  let [px, py] = [0, 0];
+  const [ox, oy] = [QUANT.x0 + x * QUANT.step, QUANT.y0 + y * QUANT.step];
+  rings.forEach((ring, r) => {
+    outline.lengths.push(ring.length);
+    ring.forEach((point, i) => {
+      const [nx, ny] = [steps(point[0] - ox), steps(point[1] - oy)];
+      outline.dx.push(nx - px + 32768);
+      outline.dy.push(ny - py + 32768);
+      outline.walls.push(walls[r][i]);
+      [px, py] = [nx, ny];
+    });
+  });
+}
+
 const columns = {
+  prismX: u16(outline.x),
+  prismY: u16(outline.y),
+  prismRings: u8(finalPrisms.map((p) => p.rings.length)),
+  prismBottom: u16(finalPrisms.map((p) => p.bottom / QUANT.size)),
+  prismTop: u16(finalPrisms.map((p) => p.top / QUANT.size)),
+  prismKind: u8(finalPrisms.map((p) => KIND[p.kind] + (p.isNew ? FLAG.isNew : 0) + (p.roof ? FLAG.roof : 0))),
+  prismColour: u8(finalPrisms.map((p) => palette.lookup.get(colourKey(p.colour)))),
+  // The same for every part of a building, so a tower's windows line up.
+  prismSeed: u8(finalPrisms.map((p) => hash(p.seed, 12) * 255)),
+  ringLengths: u8(outline.lengths),
+  pointDX: u16(outline.dx),
+  pointDY: u16(outline.dy),
+  pointWall: u8(outline.walls),
   boxX: u16(finalBoxes.map((b) => qx(b.x))),
   boxY: u16(finalBoxes.map((b) => qy(b.y))),
   boxW: u16(finalBoxes.map((b) => b.w / QUANT.size)),
@@ -913,7 +1039,7 @@ for (const [name, { type, data }] of Object.entries(columns)) {
 }
 const header = Buffer.from(
   JSON.stringify({
-    version: 1,
+    version: 3,
     quant: QUANT,
     manhattanRings: landRings.filter((l) => l.manhattan).length,
     palette: palette.colours,
@@ -929,6 +1055,8 @@ mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, packed);
 
 console.log(`  ${footprints.length} footprints, ${withParts} of them with surveyed parts; ${jerseyCount} in New Jersey`);
+const wallCounts = Object.entries(WALL).map(([name, v]) => `${outline.walls.filter((w) => w === v).length} ${name}`);
+console.log(`  ${finalPrisms.length} prisms, walls: ${wallCounts.join(", ")}`);
 console.log(`  ${finalBoxes.length} boxes, ${streets.length} street segments, ${trees.length} trees`);
 console.log(`  ${landRings.length} land outlines (${land.x.data.length} points), ${parkRings.length} parks`);
 console.log(`  ${OUT.replace(`${ROOT}/`, "")}: ${(packed.length / 1024).toFixed(0)} KB`);

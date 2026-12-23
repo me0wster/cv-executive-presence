@@ -16,6 +16,11 @@ interface WorldFooterProps {
 const MAP_CREDITS = [
   { label: "NYC Open Data", href: "https://opendata.cityofnewyork.us" },
   { label: "© OpenStreetMap contributors", href: "https://www.openstreetmap.org/copyright" },
+  {
+    label: "aerial photos by NYC OTI (CC BY 4.0, adapted)",
+    href: "https://data.cityofnewyork.us/d/xuek-2su9",
+  },
+  { label: "USDA/USGS NAIP", href: "https://www.usgs.gov/centers/eros/science/usgs-eros-archive-aerial-photography-national-agriculture-imagery-program-naip" },
 ];
 
 /** Also shown on its own while the panels, footer included, are hidden. */
@@ -56,7 +61,7 @@ export function WorldFooter({ year, onNavigate }: WorldFooterProps) {
           <p className="tracking-[0.16em]">
             © {year} {name}
           </p>
-          {/* Required by the licences of the data behind the 3D city. */}
+          {/* Required by the licences of the data and photographs behind the 3D city. */}
           <p className="mt-1.5">
             <MapCredits />
           </p>
