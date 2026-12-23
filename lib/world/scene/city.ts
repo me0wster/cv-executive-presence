@@ -1,14 +1,17 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { SceneColors } from "@/lib/theme/themes";
-import { KINDS, type CityData, type MaterialKind, type Outline } from "@/lib/world/scene/city-data";
+import { buildBlock, createRoofMaterial, createWallQuad, GLASS_FLAG, GLOW } from "@/lib/world/scene/buildings";
+import { KINDS, METRES_PER_UNIT, type CityData, type Outline } from "@/lib/world/scene/city-data";
 import {
   applyWorldEffects,
-  createRisingDepthMaterial,
+  createShadowMaterial,
   type WorldUniforms,
 } from "@/lib/world/scene/effects";
-import { createFacadeMaterial, type WindowUniforms } from "@/lib/world/scene/facade";
+import { createFacadeMaterial, createWallShadowMaterial, type WindowUniforms } from "@/lib/world/scene/facade";
 import { buildLandmarks } from "@/lib/world/scene/landmarks";
+import { createRandom } from "@/lib/world/scene/random";
+import { createBoat, createCar, createWake, placeBoats, placeCars, type Placement } from "@/lib/world/scene/traffic";
 import { createWaterMaterial } from "@/lib/world/scene/water";
 import { worldChapters } from "@/lib/world/chapters";
 
@@ -16,20 +19,17 @@ import { worldChapters } from "@/lib/world/chapters";
  * Manhattan as it is: about 50,000 real buildings around the real shoreline,
  * from the data built by scripts/build-city-data.mjs. This file turns that
  * data into meshes and adds what the data doesn't have (rooftop tanks and
- * machinery, theme tinting).
+ * machinery, the shapes of trees, traffic).
  *
- * Buildings are boxes, drawn as instanced meshes cut into blocks from south to
- * north, so what is behind the camera or outside the shadow area is skipped.
+ * Buildings near the flight path have their real outline (buildings.ts);
+ * distant ones, spires and pitched roofs are instanced boxes. Everything is cut
+ * into blocks from south to north, so what is off screen is skipped.
  */
 
 /** Length of one block of instances along the island. */
 const BLOCK = 40;
 /** Heights of the flat ground layers, lowest first. */
 const LAYER = { land: 0.03, park: 0.042, street: 0.052, water: 0.062 };
-
-/** How lit each material's windows are (glass towers glow the most). */
-const GLOW: Record<MaterialKind, number> = { glass: 1, stone: 0.6, brick: 0.4, brownstone: 0.4, plain: 0 };
-const GLASS_FLAG: Record<MaterialKind, number> = { glass: 1, stone: 0, brick: 0, brownstone: 0, plain: -1 };
 
 /** Real-world colours that stay the same in every theme; its light and haze do the tinting. */
 const LANDMARK_STONE = "#CFC3AC";
@@ -43,22 +43,10 @@ const SHORE_LAND = "#7C7871";
 const WATER_TANK = "#6A4B36";
 const ROOFTOP_UNIT = "#9C9993";
 /** Autumn, mixed into the theme's foliage. */
-const AUTUMN = ["#B98632", "#A9672E", "#8A7A3C"];
-
-/** Seeded, so details are the same on every visit. */
-function createRandom(seed: number) {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+const AUTUMN = ["#B08C48", "#9E6A35", "#BCA05C", "#87803F"];
 
 /** Lets the page breathe during the build: a long task would freeze it. */
-const nextTask = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+export const nextTask = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 /** The camera's flight path (desktop and mobile), as the camera rig flies it. */
 function createFlightPath() {
@@ -116,6 +104,132 @@ export interface City {
 
 const UP = new THREE.Vector3(0, 1, 0);
 
+/** Whether a point is on a building's roof (and not over a courtyard). */
+function insidePrism({ firstRing, firstPoint, x, z }: CityData["prisms"], i: number, px: number, pz: number) {
+  let hit = false;
+  for (let r = firstRing[i]; r < firstRing[i + 1]; r += 1) {
+    for (let p = firstPoint[r], q = firstPoint[r + 1] - 1; p < firstPoint[r + 1]; q = p, p += 1) {
+      if (z[p] > pz !== z[q] > pz && px < ((x[q] - x[p]) * (pz - z[p])) / (z[q] - z[p]) + x[p]) hit = !hit;
+    }
+  }
+  return hit;
+}
+
+/**
+ * A crown standing on its origin, so it grows from the ground: several clumps
+ * close up, a single one further off.
+ */
+function createCanopy(detailed: boolean) {
+  const clump = (radius: number, x: number, y: number, z: number) => {
+    const sphere = new THREE.IcosahedronGeometry(radius, 0);
+    const at = sphere.getAttribute("position");
+    const normal = sphere.getAttribute("normal");
+    // Rounded shading, on few triangles.
+    for (let i = 0; i < at.count; i += 1) normal.setXYZ(i, at.getX(i) / radius, at.getY(i) / radius, at.getZ(i) / radius);
+    return sphere.rotateY(x * 40).translate(x, y, z);
+  };
+  if (!detailed) return clump(0.15, 0, 0.14, 0);
+  return mergeGeometries([
+    clump(0.105, 0.01, 0.19, 0),
+    clump(0.085, 0.085, 0.13, 0.03),
+    clump(0.09, -0.07, 0.14, 0.05),
+    clump(0.08, -0.01, 0.12, -0.09),
+    clump(0.07, 0.02, 0.1, 0.1),
+  ]);
+}
+
+const DETAIL_NOISE = /* glsl */ `
+  float detailHash(vec3 p) {
+    p = fract(p * 0.1031);
+    p += dot(p, p.zyx + 31.32);
+    return fract((p.x + p.y) * p.z);
+  }
+  float detailNoise(vec3 p) {
+    vec3 i = floor(p);
+    vec3 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    vec2 e = vec2(0.0, 1.0);
+    return mix(
+      mix(mix(detailHash(i), detailHash(i + e.yxx), f.x), mix(detailHash(i + e.xyx), detailHash(i + e.yyx), f.x), f.y),
+      mix(mix(detailHash(i + e.xxy), detailHash(i + e.yxy), f.x), mix(detailHash(i + e.xyy), detailHash(i + e.yyy), f.x), f.y),
+      f.z
+    );
+  }
+`;
+
+/** Crowns of leaves: clumps with dark gaps between them, darker underneath. */
+function createTreeMaterial(uniforms: WorldUniforms) {
+  return applyWorldEffects(new THREE.MeshStandardMaterial({ roughness: 1 }), {
+    uniforms,
+    rise: "up",
+    key: "tree",
+    extend(shader) {
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nvarying float vCrown;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvCrown = position.y / 0.3;");
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", `#include <common>\nvarying float vCrown;\n${DETAIL_NOISE}`)
+        .replace(
+          "#include <color_fragment>",
+          `#include <color_fragment>
+          float leafNear = 1.0 - smoothstep(0.6, 2.2, length(fwidth(worldPoint)) * 24.0);
+          float leaves = mix(0.5, detailNoise(worldPoint * 22.0) * 0.6 + detailNoise(worldPoint * 60.0) * 0.4, leafNear);
+          diffuseColor.rgb *= (0.25 + 1.5 * leaves) * mix(0.35, 1.05, smoothstep(0.1, 0.85, vCrown));`
+        )
+        .replace(
+          "#include <normal_fragment_maps>",
+          `#include <normal_fragment_maps>
+          normal = normalize(normal + (vec3(detailNoise(worldPoint * 41.0), detailNoise(worldPoint * 43.0 + 9.0), 0.5) - 0.5) * 2.2 * leafNear);`
+        );
+    },
+  });
+}
+
+/** Asphalt over the photograph's streets, sharper than it is: lanes and crossings. */
+function createStreetMaterial(uniforms: WorldUniforms) {
+  const metre = (1 / METRES_PER_UNIT).toFixed(5);
+  return applyWorldEffects(new THREE.MeshStandardMaterial({ color: ASPHALT, roughness: 0.92 }), {
+    uniforms,
+    rise: "along",
+    key: "street",
+    extend(shader) {
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nvarying vec4 vStreet;")
+        .replace(
+          "#include <begin_vertex>",
+          `#include <begin_vertex>
+          {
+            // Metres along and across, then the street's length and width.
+            vec2 size = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[2].xyz)) / ${metre};
+            vStreet = vec4((position.xz + 0.5) * size, size);
+          }`
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", "#include <common>\nvarying vec4 vStreet;")
+        .replace(
+          "#include <color_fragment>",
+          `#include <color_fragment>
+          {
+            vec3 photo = aerialAt(worldPoint.xz, 0.0);
+            diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, photo, 0.45), uAerial);
+            vec2 px = fwidth(vStreet.xy);
+            float ends = min(vStreet.x, vStreet.z - vStreet.x) - vStreet.w * 0.4;
+            // Dashed lines every 3.3 m.
+            float lanes = max(2.0, floor(vStreet.w / 3.3));
+            float lane = abs(fract(vStreet.y / vStreet.w * lanes + 0.5) - 0.5) * vStreet.w / lanes;
+            float inner = step(vStreet.w / lanes * 0.5, vStreet.y) * step(vStreet.y, vStreet.w - vStreet.w / lanes * 0.5);
+            float dash = smoothstep(0.55 + px.x * 0.1, 0.55 - px.x * 0.1, abs(fract(vStreet.x / 9.0) - 0.5) * 2.0);
+            float line = clamp((0.09 + px.y * 0.5 - lane) / max(px.y, 0.01), 0.0, 1.0) * min(1.0, 0.18 / max(px.y, 0.01)) * dash * inner * step(6.0, ends);
+            // Crossings: bars along the street, near each end of the block.
+            float bars = mix(0.5, smoothstep(0.3 - px.y * 0.4, 0.3 + px.y * 0.4, abs(fract(vStreet.y / 1.3) - 0.5)), 1.0 - smoothstep(0.4, 1.0, px.y / 1.3));
+            float crossing = bars * step(1.0, ends) * step(ends, 4.6) * step(24.0, vStreet.z);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.72, 0.71, 0.68), clamp(line + crossing, 0.0, 1.0) * 0.75);
+          }`
+        );
+    },
+  });
+}
+
 export async function buildCity({ data, colors, uniforms, isMobile, shadows = false }: CityOptions): Promise<City> {
   const group = new THREE.Group();
   group.name = "city";
@@ -129,8 +243,8 @@ export async function buildCity({ data, colors, uniforms, isMobile, shadows = fa
   const surface = (parameters: THREE.MeshStandardMaterialParameters, key = "surface", rise: "none" | "up" | "along" = "none") =>
     keep(applyWorldEffects(new THREE.MeshStandardMaterial(parameters), { uniforms, rise, key }));
 
-  const depthBoxes = keep(createRisingDepthMaterial(uniforms, true));
-  const depthPlain = keep(createRisingDepthMaterial(uniforms, false));
+  const shadowOfBoxes = keep(createShadowMaterial(true));
+  const shadowOfWalls = keep(createWallShadowMaterial());
 
   const matrix = new THREE.Matrix4();
   const position = new THREE.Vector3();
@@ -155,12 +269,67 @@ export async function buildCity({ data, colors, uniforms, isMobile, shadows = fa
 
   /* ------------------------------ Buildings ------------------------------- */
 
-  const { boxes } = data;
-  const windows: WindowUniforms = {
+  await nextTask();
+  const { boxes, prisms } = data;
+  const windows: WindowUniforms & { uCityPaper: { value: THREE.Color } } = {
+    uCityPaper: { value: new THREE.Color(colors.paper) },
     uCityWindow: { value: new THREE.Color(colors.windows) },
     uCityGlow: { value: 0.4 },
   };
-  const facade = keep(createFacadeMaterial(uniforms, windows, { instanced: true }));
+  const palette = data.palette.map(([r, g, b]) => new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace));
+
+  // Real outlines. `sites` keeps what rooftops need to know about each.
+  const middles = { x: new Float32Array(prisms.count), z: new Float32Array(prisms.count), size: new Float32Array(prisms.count) };
+  const prismTops = new Float32Array(prisms.count);
+  for (let i = 0; i < prisms.count; i += 1) {
+    const start = prisms.firstPoint[prisms.firstRing[i]];
+    const end = prisms.firstPoint[prisms.firstRing[i] + 1];
+    let [cx, cz, area] = [0, 0, 0];
+    for (let p = start, q = end - 1; p < end; q = p, p += 1) {
+      cx += prisms.x[p] / (end - start);
+      cz += prisms.z[p] / (end - start);
+      area += (prisms.x[q] * prisms.z[p] - prisms.x[p] * prisms.z[q]) / 2;
+    }
+    middles.x[i] = cx;
+    middles.z[i] = cz;
+    middles.size[i] = Math.abs(area);
+    prismTops[i] = Math.min(prisms.top[i], flight.ceiling(cx, cz));
+  }
+  await nextTask();
+  {
+    const wallMat = keep(createFacadeMaterial(uniforms, windows, { form: "walls" }));
+    const roofMat = keep(createRoofMaterial(uniforms));
+    const quad = keep(createWallQuad());
+    // Phones skip small buildings, except near the flight path.
+    const drawn = (i: number) =>
+      prismTops[i] > prisms.bottom[i] + 0.02 &&
+      (!isMobile || middles.size[i] > 0.16 || prismTops[i] > 1 || flight.distance(middles.x[i], middles.z[i]) < 13);
+    for (const items of byBlock(prisms.count, middles.z, drawn)) {
+      const { walls, roofs } = buildBlock(prisms, items, prismTops, LAYER.land, quad, (i) => {
+        const kind = KINDS[prisms.kind[i]];
+        const seed = prisms.seed[i] / 255;
+        const shade = 0.86 + ((seed * 7.7) % 1) * 0.26; // neighbours of the same material differ a little
+        const [r, g, b] = data.palette[prisms.colour[i]];
+        return {
+          colour: [Math.min(255, r * shade), Math.min(255, g * shade), Math.min(255, b * shade)],
+          seed,
+          glow: GLOW[kind],
+          glass: GLASS_FLAG[kind],
+        };
+      });
+      for (const [geometry, material] of [[walls, wallMat], [roofs, roofMat]] as const) {
+        const mesh = new THREE.Mesh(keep(geometry), material);
+        mesh.castShadow = shadows;
+        mesh.receiveShadow = shadows;
+        if (geometry === walls) mesh.customDepthMaterial = shadowOfWalls;
+        group.add(mesh);
+      }
+      await nextTask();
+    }
+  }
+
+  // Boxes.
+  const facade = keep(createFacadeMaterial(uniforms, windows, { form: "boxes" }));
   const unitBox = keep(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0));
 
   const tops = new Float32Array(boxes.count);
@@ -208,7 +377,7 @@ export async function buildCity({ data, colors, uniforms, isMobile, shadows = fa
       mesh.boundingSphere = bounds.getBoundingSphere(new THREE.Sphere());
       mesh.castShadow = shadows && !shore;
       mesh.receiveShadow = shadows;
-      mesh.customDepthMaterial = depthBoxes;
+      mesh.customDepthMaterial = shadowOfBoxes;
       group.add(mesh);
       keep(geometry);
       keep(mesh);
@@ -219,9 +388,9 @@ export async function buildCity({ data, colors, uniforms, isMobile, shadows = fa
 
   /* ------------------------------ Landmarks ------------------------------- */
 
-  const stoneFacade = keep(createFacadeMaterial(uniforms, windows, { instanced: false, glass: 0 }));
+  const stoneFacade = keep(createFacadeMaterial(uniforms, windows, { form: "mesh", glass: 0 }));
   stoneFacade.color.set(LANDMARK_STONE);
-  const glassFacade = keep(createFacadeMaterial(uniforms, windows, { instanced: false, glass: 1 }));
+  const glassFacade = keep(createFacadeMaterial(uniforms, windows, { form: "mesh", glass: 1 }));
   glassFacade.color.set(LANDMARK_GLASS);
   const landmarks = buildLandmarks(
     data,
@@ -238,7 +407,6 @@ export async function buildCity({ data, colors, uniforms, isMobile, shadows = fa
           key: "cable",
         })
       ),
-      depth: depthPlain,
     },
     shadows
   );
@@ -247,10 +415,24 @@ export async function buildCity({ data, colors, uniforms, isMobile, shadows = fa
 
   /* --------------------------- Ground and water ---------------------------- */
 
-  const landMat = surface({ color: SIDEWALK, roughness: 0.95 });
-  const shoreMat = surface({ color: SHORE_LAND, roughness: 0.95 });
-  const parkMat = surface({ color: colors.park, roughness: 1 });
-  const streetMat = surface({ color: ASPHALT, roughness: 0.92 }, "street", "along");
+  /** Ground that shows the aerial photograph once it has loaded. */
+  const photographed = (color: string) =>
+    keep(
+      applyWorldEffects(new THREE.MeshStandardMaterial({ color, roughness: 0.96 }), {
+        uniforms,
+        key: "ground",
+        extend(shader) {
+          shader.fragmentShader = shader.fragmentShader.replace(
+            "#include <color_fragment>",
+            "#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, aerialAt(worldPoint.xz, 0.0), uAerial * 0.96);"
+          );
+        },
+      })
+    );
+  const landMat = photographed(SIDEWALK);
+  const shoreMat = photographed(SHORE_LAND);
+  const parkMat = photographed(colors.park);
+  const streetMat = keep(createStreetMaterial(uniforms));
   const waterMat = keep(createWaterMaterial(colors.water, uniforms));
 
   const addGround = (outlines: Outline[], material: THREE.Material, y: number) => {
@@ -304,76 +486,146 @@ export async function buildCity({ data, colors, uniforms, isMobile, shadows = fa
     const tanks: Item[] = [];
     const units: Item[] = [];
     const reach = isMobile ? 9 : 20;
-    for (let i = 0; i < boxes.count; i += 1) {
-      if (!boxes.openRoof[i] || flight.distance(boxes.x[i], boxes.z[i]) > reach) continue;
-      const [w, d, turn] = [boxes.w[i], boxes.d[i], boxes.turn[i]];
-      const place = (spread: number) => {
-        const u = (random() - 0.5) * w * spread;
-        const v = (random() - 0.5) * d * spread;
-        const c = Math.cos(turn);
-        const s = Math.sin(turn);
-        return { x: boxes.x[i] + u * c + v * s, y: LAYER.land + tops[i], z: boxes.z[i] - u * s + v * c, turn };
-      };
-      const masonry = GLASS_FLAG[KINDS[boxes.kind[i]]] === 0;
-      if (masonry && tops[i] > 0.45 && tops[i] < 3 && Math.min(w, d) > 0.2 && random() < 0.3) {
-        const s = 0.8 + random() * 0.4;
-        tanks.push({ ...place(0.5), sx: s, sy: s, sz: s });
+    for (let i = 0; i < prisms.count; i += 1) {
+      if (!prisms.openRoof[i] || flight.distance(middles.x[i], middles.z[i]) > reach) continue;
+      const side = Math.sqrt(middles.size[i]);
+      // Along the building's longest wall, somewhere inside its outline.
+      const start = prisms.firstPoint[prisms.firstRing[i]];
+      const end = prisms.firstPoint[prisms.firstRing[i] + 1];
+      let turn = 0;
+      let longest = 0;
+      for (let p = start, q = end - 1; p < end; q = p, p += 1) {
+        const [dx, dz] = [prisms.x[p] - prisms.x[q], prisms.z[p] - prisms.z[q]];
+        if (Math.hypot(dx, dz) > longest) {
+          longest = Math.hypot(dx, dz);
+          turn = Math.atan2(-dz, dx);
+        }
       }
-      const count = Math.min(3, Math.floor(w * d * 3 + random() * 1.4));
+      const place = (margin: number) => {
+        for (let tries = 0; tries < 6; tries += 1) {
+          const x = middles.x[i] + (random() - 0.5) * side * 0.8;
+          const z = middles.z[i] + (random() - 0.5) * side * 0.8;
+          const fits = [[0, 0], [margin, margin], [-margin, margin], [margin, -margin], [-margin, -margin]].every(([a, b]) =>
+            insidePrism(prisms, i, x + a, z + b)
+          );
+          if (fits) return { x, y: LAYER.land + prismTops[i] - 0.022, z, turn };
+        }
+        return null;
+      };
+      const masonry = GLASS_FLAG[KINDS[prisms.kind[i]]] === 0;
+      if (masonry && prismTops[i] > 0.45 && prismTops[i] < 3 && side > 0.25 && random() < 0.34) {
+        const s = 0.8 + random() * 0.4;
+        const at = place(0.08);
+        if (at) tanks.push({ ...at, sx: s, sy: s, sz: s });
+      }
+      // Stair and lift bulkheads, then machinery.
+      const count = Math.min(5, Math.floor(middles.size[i] * 5 + random() * 1.6));
       for (let k = 0; k < count; k += 1) {
-        units.push({
-          ...place(0.6),
-          sx: Math.min(0.5, w * (0.12 + random() * 0.22)),
-          sy: 0.05 + random() * 0.07,
-          sz: Math.min(0.5, d * (0.12 + random() * 0.22)),
-        });
+        const size = Math.min(0.34, side * (0.1 + random() * 0.16));
+        const at = place(size * 0.6);
+        if (at) units.push({ ...at, sx: size, sy: 0.04 + random() * 0.07, sz: size * (0.5 + random() * 0.6) });
       }
     }
     for (const [geometry, items, colour] of [[tank, tanks, WATER_TANK], [unitBox, units, ROOFTOP_UNIT]] as const) {
       const mesh = keep(new THREE.InstancedMesh(geometry, rooftopMat, items.length));
       items.forEach((item, n) => {
         mesh.setMatrixAt(n, compose(item.x, item.y, item.z, item.turn, item.sx, item.sy, item.sz));
-        mesh.setColorAt(n, tint.set(colour).multiplyScalar(0.8 + random() * 0.4));
+        mesh.setColorAt(n, tint.set(colour).multiplyScalar(0.65 + random() * 0.5));
       });
       mesh.castShadow = shadows;
       mesh.receiveShadow = shadows;
-      mesh.customDepthMaterial = depthPlain;
       mesh.frustumCulled = false;
       group.add(mesh);
     }
   }
   await nextTask();
 
+  /* -------------------------------- Traffic ------------------------------- */
+
+  {
+    const add = (geometry: THREE.BufferGeometry, material: THREE.Material, placements: Placement[], painted = true) => {
+      const mesh = keep(new THREE.InstancedMesh(keep(geometry), material, placements.length));
+      placements.forEach(({ matrix: at, colour }, n) => {
+        mesh.setMatrixAt(n, at);
+        if (painted) mesh.setColorAt(n, tint.set(colour));
+      });
+      mesh.receiveShadow = shadows;
+      mesh.computeBoundingSphere();
+      group.add(mesh);
+      return mesh;
+    };
+    const paint = surface({ roughness: 0.35, metalness: 0.2, vertexColors: true }, "paint", "up");
+    const reach = isMobile ? 6 : 15;
+    const cars = placeCars(data, LAYER.street, (x, z) => flight.distance(x, z) < reach);
+    const byLength = new Map<number, Placement[]>();
+    for (const car of cars) {
+      const key = Math.floor(car.matrix.elements[14] / BLOCK);
+      byLength.set(key, [...(byLength.get(key) ?? []), car]);
+    }
+    const car = createCar();
+    for (const placements of byLength.values()) add(car, paint, placements);
+    const boats = placeBoats(0.01);
+    add(createBoat(), paint, boats);
+    const foam = keep(
+      applyWorldEffects(new THREE.MeshStandardMaterial({ color: "#F4F8F8", roughness: 1, transparent: true, depthWrite: false }), {
+        uniforms,
+        key: "wake",
+        extend(shader) {
+          shader.vertexShader = shader.vertexShader
+            .replace("#include <common>", "#include <common>\nvarying vec2 vWake;")
+            .replace("#include <begin_vertex>", "#include <begin_vertex>\nvWake = uv;");
+          shader.fragmentShader = shader.fragmentShader
+            .replace("#include <common>", "#include <common>\nvarying vec2 vWake;")
+            .replace(
+              "#include <color_fragment>",
+              `#include <color_fragment>
+              // Two arms spreading from the stern, and churned water between.
+              float wakeSide = abs(vWake.y - 0.5) * 2.0;
+              float wakeArm = 0.12 + vWake.x * 0.8;
+              float wakeFoam = exp(-pow((wakeSide - wakeArm) / 0.07, 2.0)) + 0.8 * exp(-pow(wakeSide / 0.14, 2.0));
+              wakeFoam *= 0.75 + 0.25 * sin(vWake.x * 170.0 + wakeSide * 23.0);
+              diffuseColor.a = clamp(wakeFoam, 0.0, 1.0) * pow(1.0 - vWake.x, 1.6) * 0.62 * smoothstep(0.0, 0.03, vWake.x);`
+            );
+        },
+      })
+    );
+    add(createWake(), foam, boats, false).receiveShadow = false;
+  }
+  await nextTask();
+
   /* --------------------------------- Trees -------------------------------- */
 
-  const treeMat = surface({ roughness: 0.95, flatShading: true }, "tree", "up");
+  const treeMat = keep(createTreeMaterial(uniforms));
   const treeBlocks: Array<{ mesh: THREE.InstancedMesh; looks: Array<[hue: number, mix: number, shade: number]> }> = [];
   {
-    // Stands on its origin, so it grows from the ground.
-    const canopy = keep(new THREE.IcosahedronGeometry(0.16, 0).translate(0, 0.13, 0));
+    // Rounder crowns near the flight path, simple ones beyond.
+    const [round, simple] = [keep(createCanopy(true)), keep(createCanopy(false))];
     const { x, z, inPark } = data.trees;
     const planted = (i: number) => !isMobile || i % 3 === 0;
     for (const items of byBlock(x.length, z, planted)) {
-      const mesh = keep(new THREE.InstancedMesh(canopy, treeMat, items.length));
-      const looks: Array<[number, number, number]> = [];
-      items.forEach((i, n) => {
-        const s = (inPark[i] ? 0.7 : 0.42) + random() * (inPark[i] ? 0.6 : 0.3);
-        mesh.setMatrixAt(n, compose(x[i], LAYER.land, z[i], random() * Math.PI, s, s * (0.8 + random() * 0.4), s));
-        const turned = random();
-        looks.push([Math.floor(random() * AUTUMN.length), turned < 0.45 ? turned * 0.4 : 0.35 + turned * 0.55, 0.75 + random() * 0.45]);
-      });
-      mesh.computeBoundingSphere();
-      mesh.castShadow = shadows;
-      mesh.receiveShadow = shadows;
-      mesh.customDepthMaterial = depthPlain;
-      group.add(mesh);
-      treeBlocks.push({ mesh, looks });
+      const isClose = (i: number) => !isMobile && flight.distance(x[i], z[i]) < 18;
+      for (const [canopy, trees] of [[round, items.filter(isClose)], [simple, items.filter((i) => !isClose(i))]] as const) {
+        if (trees.length === 0) continue;
+        const mesh = keep(new THREE.InstancedMesh(canopy, treeMat, trees.length));
+        const looks: Array<[number, number, number]> = [];
+        trees.forEach((i, n) => {
+          const s = ((inPark[i] ? 0.55 : 0.42) + random() ** 2 * (inPark[i] ? 0.75 : 0.35)) * (isMobile && inPark[i] ? 1.35 : 1);
+          mesh.setMatrixAt(n, compose(x[i], LAYER.land, z[i], random() * Math.PI * 2, s, s * (0.85 + random() * 0.4), s * (0.85 + random() * 0.3)));
+          // Most have turned; whole groves turn together.
+          const grove = 0.5 + 0.5 * Math.sin(x[i] * 1.3 + Math.sin(z[i] * 0.9) * 2) * Math.cos(z[i] * 1.1);
+          looks.push([Math.floor(random() * AUTUMN.length), Math.min(1, 0.05 + grove * 0.5 + random() * 0.55), 0.72 + random() * 0.4]);
+        });
+        mesh.computeBoundingSphere();
+        mesh.castShadow = shadows;
+        mesh.receiveShadow = shadows;
+        group.add(mesh);
+        treeBlocks.push({ mesh, looks });
+      }
     }
   }
 
   /* -------------------------------- Colour -------------------------------- */
 
-  const palette = data.palette.map(([r, g, b]) => new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace));
   const autumn = AUTUMN.map((colour) => new THREE.Color(colour));
   const paper = new THREE.Color();
   const haze = new THREE.Color();
@@ -402,10 +654,10 @@ export async function buildCity({ data, colors, uniforms, isMobile, shadows = fa
     }
     landMat.color.set(SIDEWALK).lerp(paper, 0.08);
     shoreMat.color.set(SHORE_LAND).lerp(haze, 0.15);
-    streetMat.color.set(ASPHALT).lerp(paper, 0.03);
     parkMat.color.set(next.park).lerp(autumn[2], 0.25);
     waterMat.color.set(next.water);
     windows.uCityWindow.value.set(next.windows);
+    windows.uCityPaper.value.set(next.paper);
   }
 
   setColors(colors);

@@ -5,8 +5,6 @@ export interface ScrollWorldScene {
   root: THREE.Group;
   keyLight: THREE.DirectionalLight;
   fillLight: THREE.HemisphereLight;
-  particles: THREE.Points;
-  wisps: THREE.Points;
   setColors: (colors: SceneColors) => void;
   /** How quickly distance fades into the haze. */
   setHaze: (density: number) => void;
@@ -22,7 +20,5 @@ export interface ScrollWorldScene {
    * blocking the main thread. Wait for it before the first render.
    */
   prepare: (camera: THREE.Camera) => Promise<void>;
-  /** Called every frame before rendering (moves the sun's shadow camera with the view). */
-  beforeRender: (camera: THREE.Camera) => void;
   dispose: () => void;
 }

@@ -23,7 +23,6 @@ export function createWorldRuntime(
   const { chapters, quality: qualityConfig, buildWorld } = worldConfig;
 
   let running = true;
-  let clock = 0;
   let lastTime = 0;
   let pointerX = 0;
   let pointerY = 0;
@@ -42,13 +41,13 @@ export function createWorldRuntime(
 
   const renderer = new THREE.WebGLRenderer({
     canvas: options.canvas,
-    antialias: quality.dpr >= 1.25,
+    antialias: true,
     alpha: false,
     powerPreference: "default",
   });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1;
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = 1.22;
   renderer.shadowMap.enabled = shadowsEnabled;
   if (shadowsEnabled) {
     renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -57,7 +56,6 @@ export function createWorldRuntime(
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(chapters[0].camera.fov, 1, 0.35, 620);
   const world = buildWorld(scene, {
-    particleScale: quality.particles,
     colors: options.colors,
     isMobile: isMobile(),
     renderer,
@@ -118,37 +116,12 @@ export function createWorldRuntime(
   ) {
     world.setHaze(state.fog);
     world.setWindowGlow(state.windows);
-    // A strong low sun against a cool, softer sky fill: golden-hour contrast.
-    world.keyLight.intensity = 1.8 * state.key;
-    world.fillLight.intensity = 0.28 + state.practicals * 0.2;
-    const particleMaterial = world.particles.material as THREE.PointsMaterial;
-    // Kept faint: a hint of dust in the low sun, not snow.
-    particleMaterial.opacity = 0.05 + state.particles * 0.12;
-    const wispMaterial = world.wisps.material as THREE.PointsMaterial;
-    wispMaterial.opacity = 0.03 + state.particles * 0.08;
+    // A strong sun against a cool, much softer sky: crisp afternoon contrast.
+    world.keyLight.intensity = 2.6 * state.key;
+    world.fillLight.intensity = 0.35;
   }
 
-  function updateWisps(dt: number) {
-    const positions = world.wisps.geometry.getAttribute(
-      "position"
-    ) as THREE.BufferAttribute;
-    for (let i = 0; i < positions.count; i += 1) {
-      positions.setX(
-        i,
-        positions.getX(i) +
-          Math.sin(clock * 0.6 + i) * dt * 0.08 +
-          targetPointerX * dt * 0.04
-      );
-      positions.setY(
-        i,
-        positions.getY(i) + Math.cos(clock * 0.4 + i * 0.7) * dt * 0.03
-      );
-    }
-    positions.needsUpdate = true;
-  }
-
-  function renderFrame(dt: number) {
-    clock += dt;
+  function renderFrame() {
     cameraRig.apply(progress.smooth, {
       x: targetPointerX,
       y: targetPointerY,
@@ -158,10 +131,7 @@ export function createWorldRuntime(
       const elapsed = (performance.now() - riseStart) / RISE_MS;
       world.setRise(elapsed, camera);
       if (elapsed >= 1) riseStart = 0;
-      else activityUntil = performance.now() + ACTIVITY_MS;
     }
-    updateWisps(dt);
-    world.beforeRender(camera);
     renderer.render(scene, camera);
   }
 
@@ -181,10 +151,11 @@ export function createWorldRuntime(
     const pointerAnimating =
       Math.abs(targetPointerX - pointerX) > POINTER_EPS ||
       Math.abs(targetPointerY - pointerY) > POINTER_EPS;
-    const active = performance.now() < activityUntil || pointerAnimating;
+    // The city keeps rising however long a frame takes.
+    const active = performance.now() < activityUntil || pointerAnimating || riseStart > 0;
 
     if (active) {
-      renderFrame(dt);
+      renderFrame();
 
       if (frame > 120) {
         perfAcc += raw;

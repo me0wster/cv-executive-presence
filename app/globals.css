@@ -222,7 +222,7 @@ html.scroll-world-active {
 }
 
 #scroll-world-canvas[data-ready] {
-  opacity: 0.9;
+  opacity: 1;
 }
 
 .world-page {
@@ -263,12 +263,12 @@ html.scroll-world-active {
   isolation: isolate;
   overflow: hidden;
   border-radius: 16px;
-  /* Opaque enough to read over the full-strength city behind. */
+  /* Opaque enough to read over the city behind, black towers included. */
   background: linear-gradient(
     155deg,
     color-mix(in srgb, var(--world-surface) 94%, transparent) 0%,
-    color-mix(in srgb, var(--world-ink) 90%, transparent) 52%,
-    color-mix(in srgb, var(--world-ink) 88%, transparent) 100%
+    color-mix(in srgb, var(--world-ink) 93%, transparent) 52%,
+    color-mix(in srgb, var(--world-ink) 93%, transparent) 100%
   );
   backdrop-filter: blur(24px) saturate(1.05);
   -webkit-backdrop-filter: blur(24px) saturate(1.05);
@@ -389,6 +389,10 @@ html.scroll-world-active {
 }
 
 .world-nav {
+  /* Enough to read over the blue sky. */
+  background: color-mix(in srgb, var(--world-ink) 82%, transparent);
+  backdrop-filter: blur(14px) saturate(1.05);
+  -webkit-backdrop-filter: blur(14px) saturate(1.05);
   transition:
     background 0.5s linear,
     backdrop-filter 0.5s linear;
@@ -429,7 +433,7 @@ html.scroll-world-active {
 .world-scrim {
   border: 1px solid rgba(255, 255, 255, 0.45);
   border-radius: 14px;
-  background: color-mix(in srgb, var(--world-ink) 90%, transparent);
+  background: color-mix(in srgb, var(--world-ink) 93%, transparent);
   backdrop-filter: blur(16px) saturate(1.05);
   -webkit-backdrop-filter: blur(16px) saturate(1.05);
   box-shadow: 0 12px 32px -18px color-mix(in srgb, var(--world-bone) 30%, transparent);
