@@ -4,8 +4,6 @@ import type { SceneColors } from "@/lib/theme/themes";
 export interface ScrollWorldScene {
   keyLight: THREE.DirectionalLight;
   fillLight: THREE.HemisphereLight;
-  particles: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
-  wisps: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
   setColors: (colors: SceneColors) => void;
   /** How quickly distance fades into the haze. */
   setHaze: (density: number) => void;
@@ -22,7 +20,5 @@ export interface ScrollWorldScene {
    * (Shadow depth shaders still compile on the first frame.)
    */
   prepare: (camera: THREE.Camera) => Promise<void>;
-  /** Called every frame before rendering (moves the sun's shadow camera with the view). */
-  beforeRender: (camera: THREE.Camera) => void;
   dispose: () => void;
 }
