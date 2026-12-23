@@ -230,6 +230,34 @@ html.scroll-world-active {
   z-index: 10;
 }
 
+/*
+ * "View city": everything but the header fades out. It is hidden rather than
+ * removed, so the page keeps its height and scrolling still flies the camera,
+ * and `visibility` takes it out of reach of the keyboard and screen readers.
+ */
+.world-page > main,
+.world-footer {
+  transition: opacity 0.4s ease;
+}
+
+.scroll-world-root[data-city-view] :is(main, .world-footer, .world-rail, .world-skip-link) {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.4s ease,
+    visibility 0s 0.4s;
+}
+
+.world-city-bar {
+  animation: worldFadeIn 0.4s ease-out;
+}
+
+@keyframes worldFadeIn {
+  from {
+    opacity: 0;
+  }
+}
+
 .world-content-surface {
   position: relative;
   isolation: isolate;
@@ -499,25 +527,12 @@ html.scroll-world-active {
 
 /*
  * Room for the city. Panels are too opaque to see through (they have to be, to
- * stay readable), so the view comes from the space around them: a stretch of
- * open city between sections and, on wide screens, a clear right-hand side.
+ * stay readable), so the view comes from a stretch of open city between
+ * sections, and from "View city" in the header, which hides the panels.
  * The gap is a margin, not padding, so anchored jumps still land on the panel.
  */
 .scroll-world-root .world-sec + .world-sec {
   margin-top: clamp(14rem, 50svh, 34rem);
-}
-
-/* Keep this breakpoint in step with OPEN_VIEW_MIN_WIDTH in camera-rig.ts. */
-@media (min-width: 1280px) {
-  .scroll-world-root .section-container {
-    width: min(80rem, 100% - 4rem);
-    padding-inline: 0;
-  }
-
-  /* Contact stays full width: it bookends the page with the hero. */
-  .scroll-world-root .section-container:not(#contact) > .world-content-surface {
-    max-width: 52rem;
-  }
 }
 
 .scroll-world-root .section-heading {

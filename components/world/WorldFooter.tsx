@@ -18,6 +18,29 @@ const MAP_CREDITS = [
   { label: "© OpenStreetMap contributors", href: "https://www.openstreetmap.org/copyright" },
 ];
 
+/** Also shown on its own while the panels, footer included, are hidden. */
+export function MapCredits() {
+  return (
+    <>
+      City data:{" "}
+      {MAP_CREDITS.map(({ label, href }, i) => (
+        <span key={href}>
+          {i > 0 && ", "}
+          <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="world-focus rounded-sm underline decoration-[var(--world-line)] underline-offset-2 transition-colors hover:text-[var(--world-accent)]"
+          >
+            {label}
+            <span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        </span>
+      ))}
+    </>
+  );
+}
+
 export function WorldFooter({ year, onNavigate }: WorldFooterProps) {
   const name = `${personInfo.firstName} ${personInfo.lastName}`;
   const socials = [
@@ -35,21 +58,7 @@ export function WorldFooter({ year, onNavigate }: WorldFooterProps) {
           </p>
           {/* Required by the licences of the data behind the 3D city. */}
           <p className="mt-1.5">
-            City data:{" "}
-            {MAP_CREDITS.map(({ label, href }, i) => (
-              <span key={href}>
-                {i > 0 && ", "}
-                <a
-                  href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="world-focus rounded-sm underline decoration-[var(--world-line)] underline-offset-2 transition-colors hover:text-[var(--world-accent)]"
-                >
-                  {label}
-                  <span className="sr-only"> (opens in a new tab)</span>
-                </a>
-              </span>
-            ))}
+            <MapCredits />
           </p>
         </div>
 

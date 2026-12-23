@@ -441,7 +441,7 @@ export function WorldChapterSections({
             className="[&_h2]:max-w-[22ch] [&_h2]:text-[clamp(2rem,4.2vw,3.5rem)] [&_h2]:leading-[1.08]"
           />
 
-          <div className="grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16 xl:gap-10">
+          <div className="grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
             <div className="space-y-8">
               <p className="font-serif text-2xl leading-snug text-foreground sm:text-[1.75rem]">
                 {aboutContent.subheadline}
@@ -449,10 +449,10 @@ export function WorldChapterSections({
 
               <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--world-line-soft)] bg-[var(--world-line-soft)]">
                 {aboutContent.highlights.map((item) => (
-                  <div key={item.label} className="bg-white/60 p-5 xl:p-4">
+                  <div key={item.label} className="bg-white/60 p-5">
                     <dt className="sr-only">{item.label}</dt>
                     <dd>
-                      <span className="block font-serif text-3xl text-accent-cta sm:text-4xl xl:text-3xl">
+                      <span className="block font-serif text-3xl text-accent-cta sm:text-4xl">
                         {item.value}
                       </span>
                       <span className="mt-2 block text-xs leading-snug text-[var(--world-bone-dim)]">
@@ -500,7 +500,7 @@ export function WorldChapterSections({
               return (
                 <li
                   key={`${entry.company}-${entry.startDate}`}
-                  className="grid gap-5 border-t border-[var(--world-line)] pt-8 first:border-t-0 first:pt-0 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-12 xl:grid-cols-[11rem_minmax(0,1fr)] xl:gap-8"
+                  className="grid gap-5 border-t border-[var(--world-line)] pt-8 first:border-t-0 first:pt-0 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-12"
                 >
                   <div className="lg:sticky lg:top-[calc(var(--world-nav-h)+1.5rem)] lg:self-start">
                     <p className="text-lg font-medium text-accent-cta">
@@ -602,7 +602,7 @@ export function WorldChapterSections({
             </ul>
           </div>
 
-          <div className="mt-10 grid gap-x-10 gap-y-10 sm:mt-12 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-2">
+          <div className="mt-10 grid gap-x-10 gap-y-10 sm:mt-12 md:grid-cols-2 lg:grid-cols-3">
             {orderedSkillCategories.map((category) => {
               const isCertifications = category.id === "certifications";
               return (

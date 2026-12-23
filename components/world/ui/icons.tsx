@@ -52,6 +52,20 @@ export const CopyIcon = (props: IconProps) => (
   </Stroke>
 );
 
+export const EyeIcon = (props: IconProps) => (
+  <Stroke {...props}>
+    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+    <circle cx="12" cy="12" r="2.75" />
+  </Stroke>
+);
+
+export const DocumentIcon = (props: IconProps) => (
+  <Stroke {...props}>
+    <rect x="5" y="3" width="14" height="18" rx="2" />
+    <path d="M9 8h6M9 12h6M9 16h4" />
+  </Stroke>
+);
+
 export const CheckIcon = (props: IconProps) => (
   <Stroke {...props}>
     <path d="m5 12.5 4.5 4.5L19 7.5" />

@@ -1,7 +1,12 @@
 "use client";
 
 import { ThemeSwitcher } from "@/components/world/ThemeSwitcher";
-import { CloseIcon, MenuIcon } from "@/components/world/ui/icons";
+import {
+  CloseIcon,
+  DocumentIcon,
+  EyeIcon,
+  MenuIcon,
+} from "@/components/world/ui/icons";
 import { personInfo } from "@/lib/data/person";
 import { cn } from "@/lib/utils";
 import { worldConfig } from "@/lib/world/world-config";
@@ -16,9 +21,18 @@ import {
 interface WorldNavProps {
   activeChapter: number;
   onNavigate: (id: string) => void;
+  /** True while the panels are hidden to show the city. */
+  cityView: boolean;
+  /** Omitted when there is no city to show (reduced motion). */
+  onCityViewChange?: (cityView: boolean) => void;
 }
 
-export function WorldNav({ activeChapter, onNavigate }: WorldNavProps) {
+export function WorldNav({
+  activeChapter,
+  onNavigate,
+  cityView,
+  onCityViewChange,
+}: WorldNavProps) {
   const chapters = worldConfig.chapters;
   const [isStuck, setIsStuck] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -55,6 +69,16 @@ export function WorldNav({ activeChapter, onNavigate }: WorldNavProps) {
       window.removeEventListener("resize", onResize);
     };
   }, [menuOpen]);
+
+  // Escape brings the panels back, unless it is closing a header popover.
+  useEffect(() => {
+    if (!cityView || menuOpen || themeOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onCityViewChange?.(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [cityView, menuOpen, themeOpen, onCityViewChange]);
 
   const go = (id: string) => (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) {
@@ -121,16 +145,42 @@ export function WorldNav({ activeChapter, onNavigate }: WorldNavProps) {
           })}
         </nav>
 
+        {onCityViewChange ? (
+          <button
+            type="button"
+            title={cityView ? "Show CV" : "View city"}
+            onClick={() => {
+              setMenuOpen(false);
+              onCityViewChange(!cityView);
+            }}
+            className={cn(
+              "world-focus ml-auto flex h-11 min-w-11 items-center justify-center gap-2 rounded-full border text-[11px] uppercase tracking-[0.2em] transition-colors md:px-4 lg:ml-0 lg:px-0 xl:px-4",
+              cityView
+                ? "border-[var(--world-accent)] bg-[var(--world-accent)] text-[var(--world-accent-fg)]"
+                : "border-[var(--world-line)] bg-white/60 text-[var(--world-bone)] hover:border-[var(--world-accent)]",
+            )}
+          >
+            {cityView ? (
+              <DocumentIcon className="h-4 w-4" />
+            ) : (
+              <EyeIcon className="h-4 w-4" />
+            )}
+            <span className="sr-only whitespace-nowrap md:not-sr-only lg:sr-only xl:not-sr-only">
+              {cityView ? "Show CV" : "View city"}
+            </span>
+          </button>
+        ) : null}
+
         <ThemeSwitcher
           open={themeOpen}
           onOpenChange={onThemeOpenChange}
-          className="ml-auto lg:ml-0"
+          className={onCityViewChange ? "-ml-3" : "ml-auto lg:ml-0"}
         />
 
         <button
           ref={menuButtonRef}
           type="button"
-          className="world-focus -ml-3 flex h-11 items-center gap-2 rounded-full border border-[var(--world-line)] bg-white/60 pl-4 pr-3 text-[11px] uppercase tracking-[0.2em] text-[var(--world-bone)] lg:hidden"
+          className="world-focus -ml-3 flex h-11 items-center gap-2 rounded-full border border-[var(--world-line)] bg-white/60 pl-4 pr-3 max-[359px]:px-3.5 text-[11px] uppercase tracking-[0.2em] text-[var(--world-bone)] lg:hidden"
           aria-expanded={menuOpen}
           aria-controls="world-mobile-menu"
           onClick={() => {
@@ -138,7 +188,7 @@ export function WorldNav({ activeChapter, onNavigate }: WorldNavProps) {
             setMenuOpen((open) => !open);
           }}
         >
-          <span>{menuOpen ? "Close" : chapters[activeChapter]?.label ?? "Menu"}</span>
+          <span className="max-[359px]:sr-only">{menuOpen ? "Close" : chapters[activeChapter]?.label ?? "Menu"}</span>
           {menuOpen ? (
             <CloseIcon className="h-4 w-4" />
           ) : (

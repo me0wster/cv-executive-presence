@@ -2,13 +2,14 @@
 
 import { WorldChapterRail } from "@/components/world/WorldChapterRail";
 import { WorldChapterSections } from "@/components/world/WorldChapterSections";
-import { WorldFooter } from "@/components/world/WorldFooter";
+import { MapCredits, WorldFooter } from "@/components/world/WorldFooter";
 import { WorldNav } from "@/components/world/WorldNav";
 import { createScrollConductor } from "@/lib/world/scroll-conductor";
 import type { ScrollProgressState } from "@/lib/world/types";
 import { getChapterIndex, worldConfig } from "@/lib/world/world-config";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 const ScrollWorldCanvas = dynamic(
   () =>
@@ -42,6 +43,10 @@ export function ScrollWorldExperience({
   const latestProgressRef = useRef<ScrollProgressState>(initialProgress);
   const [activeChapter, setActiveChapter] = useState(0);
   const [reducedMotion, setReducedMotion] = useState(false);
+  // Panels hidden to show the city. Not remembered, so a visit never starts on
+  // what looks like an empty page. Without motion there is no city to show.
+  const [cityViewOn, setCityView] = useState(false);
+  const cityView = cityViewOn && !reducedMotion;
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -124,6 +129,8 @@ export function ScrollWorldExperience({
       const index =
         typeof target === "number" ? target : getChapterIndex(String(target));
       if (index < 0) return;
+      // Bring the panels back first: a hidden section cannot take focus.
+      flushSync(() => setCityView(false));
       const id = worldConfig.chapters[index].id;
       const behavior: ScrollBehavior = reducedMotion ? "auto" : "smooth";
 
@@ -144,7 +151,11 @@ export function ScrollWorldExperience({
   );
 
   return (
-    <div ref={pageRef} className="scroll-world-root relative min-h-screen">
+    <div
+      ref={pageRef}
+      data-city-view={cityView || undefined}
+      className="scroll-world-root relative min-h-screen"
+    >
       <a href="#main" className="world-skip-link">
         Skip to content
       </a>
@@ -158,7 +169,12 @@ export function ScrollWorldExperience({
       />
 
       <div className="world-page relative z-10">
-        <WorldNav activeChapter={activeChapter} onNavigate={navigateToChapter} />
+        <WorldNav
+          activeChapter={activeChapter}
+          onNavigate={navigateToChapter}
+          cityView={cityView}
+          onCityViewChange={reducedMotion ? undefined : setCityView}
+        />
         <WorldChapterRail
           activeChapter={activeChapter}
           onNavigate={navigateToChapter}
@@ -174,6 +190,21 @@ export function ScrollWorldExperience({
           year={currentMonth.split(" ")[1]}
           onNavigate={navigateToChapter}
         />
+        {cityView ? (
+          <div className="world-city-bar fixed inset-x-4 bottom-4 z-40 flex flex-col items-center gap-3">
+            {/* The header button has no room for its label on phones. */}
+            <button
+              type="button"
+              onClick={() => setCityView(false)}
+              className="btn-primary world-focus md:hidden"
+            >
+              Show CV
+            </button>
+            <p className="world-scrim px-3 py-1.5 text-center text-[11px] text-[var(--world-bone-dim)]">
+              <MapCredits />
+            </p>
+          </div>
+        ) : null}
       </div>
     </div>
   );
