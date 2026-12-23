@@ -6,6 +6,15 @@ const _position = new THREE.Vector3();
 const _target = new THREE.Vector3();
 const _direction = new THREE.Vector3();
 
+/**
+ * On wide screens the content panels sit on the left (see globals.css), so the
+ * picture is slid right by this fraction of the width to put its subject in
+ * the open part. The hero and contact, which bookend the page at full width,
+ * keep their centred framing.
+ */
+const OPEN_VIEW_MIN_WIDTH = 1280;
+const OPEN_VIEW_SHIFT = 0.2;
+
 export interface CameraRigOptions {
   waypoints: CameraWaypoint[];
   camera: THREE.PerspectiveCamera;
@@ -90,10 +99,15 @@ export function createCameraRig(options: CameraRigOptions): CameraRig {
       camera.position.copy(_position);
       camera.lookAt(_target);
 
-      if (Math.abs(camera.fov - fov) > 1e-4) {
-        camera.fov = fov;
-        camera.updateProjectionMatrix();
-      }
+      camera.fov = fov;
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      const shift =
+        width >= OPEN_VIEW_MIN_WIDTH
+          ? OPEN_VIEW_SHIFT * clamp(Math.min(progress, last - progress), 0, 1)
+          : 0;
+      // Also updates the projection matrix, so it covers the fov change.
+      camera.setViewOffset(width, height, -shift * width, 0, width, height);
     },
     dispose() {
       curveP.points.length = 0;

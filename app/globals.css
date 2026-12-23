@@ -352,25 +352,6 @@ html.scroll-world-active {
   isolation: isolate;
 }
 
-.scroll-world-root .world-sec:not(#hero)::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  z-index: 0;
-  width: min(92%, 72rem);
-  height: 1px;
-  transform: translateX(-50%);
-  background: linear-gradient(
-    90deg,
-    transparent,
-    color-mix(in srgb, var(--world-bone) 7%, transparent) 18%,
-    color-mix(in srgb, var(--world-bone) 7%, transparent) 82%,
-    transparent
-  );
-  pointer-events: none;
-}
-
 .scroll-world-root .text-foreground {
   color: var(--foreground);
 }
@@ -514,6 +495,29 @@ html.scroll-world-active {
 
 .scroll-world-root #contact.section-container {
   padding-bottom: 1.25rem;
+}
+
+/*
+ * Room for the city. Panels are too opaque to see through (they have to be, to
+ * stay readable), so the view comes from the space around them: a stretch of
+ * open city between sections and, on wide screens, a clear right-hand side.
+ * The gap is a margin, not padding, so anchored jumps still land on the panel.
+ */
+.scroll-world-root .world-sec + .world-sec {
+  margin-top: clamp(14rem, 50svh, 34rem);
+}
+
+/* Keep this breakpoint in step with OPEN_VIEW_MIN_WIDTH in camera-rig.ts. */
+@media (min-width: 1280px) {
+  .scroll-world-root .section-container {
+    width: min(80rem, 100% - 4rem);
+    padding-inline: 0;
+  }
+
+  /* Contact stays full width: it bookends the page with the hero. */
+  .scroll-world-root .section-container:not(#contact) > .world-content-surface {
+    max-width: 52rem;
+  }
 }
 
 .scroll-world-root .section-heading {
