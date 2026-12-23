@@ -1,6 +1,12 @@
 import { aboutContent, personInfo } from "@/lib/data/person";
 import type { WorldChapter } from "@/lib/world/types";
 
+/*
+ * The flight, in world units (45 m; +x east, -z north) over the real city:
+ * from the harbour, up the Hudson shore past One World Trade Center, over the
+ * Village, past the Empire State Building, over Billionaires' Row, then a turn
+ * above Central Park to look back at Midtown.
+ */
 export const worldChapters: WorldChapter[] = [
   {
     id: "hero",
@@ -12,17 +18,17 @@ export const worldChapters: WorldChapter[] = [
       body: personInfo.tagline,
     },
     camera: {
-      position: [1.5, 5.5, 34],
-      target: [0, 4.8, 0],
+      position: [8, 5.5, 236],
+      target: [11.2, 5.6, 190],
       fov: 42,
       mobile: {
-        position: [1.5, 6.5, 38],
-        target: [0, 5, 0],
+        position: [10, 6.5, 240],
+        target: [15.5, 5.4, 190],
         fov: 50,
       },
     },
     world: {
-      fog: 0.013,
+      fog: 0.0044,
       key: 1.54,
       practicals: 0.2,
       particles: 0.12,
@@ -39,17 +45,17 @@ export const worldChapters: WorldChapter[] = [
       body: aboutContent.subheadline,
     },
     camera: {
-      position: [0.6, 9, 8],
-      target: [0, 3.5, -22],
+      position: [6, 9, 196],
+      target: [12.5, 3, 132],
       fov: 44,
       mobile: {
-        position: [0.6, 10, 11],
-        target: [0, 3.5, -22],
+        position: [6, 10, 199],
+        target: [12.5, 3, 132],
         fov: 50,
       },
     },
     world: {
-      fog: 0.015,
+      fog: 0.0045,
       key: 1.47,
       practicals: 0.25,
       particles: 0.14,
@@ -66,17 +72,17 @@ export const worldChapters: WorldChapter[] = [
       body: "Leading DevOps and platform engineering across enterprise and product teams.",
     },
     camera: {
-      position: [0, 8.5, -18],
-      target: [0, 5, -52],
+      position: [9, 9.5, 140],
+      target: [14.5, 4.5, 88],
       fov: 44,
       mobile: {
-        position: [0, 9.5, -15],
-        target: [0, 5, -52],
+        position: [9, 10.5, 143],
+        target: [14.5, 4.5, 88],
         fov: 50,
       },
     },
     world: {
-      fog: 0.015,
+      fog: 0.0045,
       key: 1.4,
       practicals: 0.3,
       particles: 0.16,
@@ -93,17 +99,17 @@ export const worldChapters: WorldChapter[] = [
       body: "Platform engineering, cloud architecture, and generative AI at scale.",
     },
     camera: {
-      position: [0, 8, -42],
-      target: [-1, 5, -76],
+      position: [9, 10, 102],
+      target: [13.5, 6, 50],
       fov: 46,
       mobile: {
-        position: [0, 9, -39],
-        target: [-1, 5, -76],
+        position: [9, 11, 104],
+        target: [13.5, 6, 50],
         fov: 52,
       },
     },
     world: {
-      fog: 0.014,
+      fog: 0.0044,
       key: 1.37,
       practicals: 0.35,
       particles: 0.15,
@@ -120,17 +126,17 @@ export const worldChapters: WorldChapter[] = [
       body: "Developer portals, AI assistants, and platforms that reduce friction.",
     },
     camera: {
-      position: [-3.6, 11, -70],
-      target: [-3.6, 1.5, -104],
+      position: [10.4, 12, 60],
+      target: [11, 1, 8],
       fov: 44,
       mobile: {
-        position: [-3.6, 12, -67],
-        target: [-3.6, 1.5, -104],
+        position: [10, 12, 56],
+        target: [11, 1, 8],
         fov: 50,
       },
     },
     world: {
-      fog: 0.013,
+      fog: 0.0043,
       key: 1.43,
       practicals: 0.28,
       particles: 0.12,
@@ -147,17 +153,17 @@ export const worldChapters: WorldChapter[] = [
       body: "Interested in collaborating, consulting, or just want to connect? I'd love to hear from you.",
     },
     camera: {
-      position: [5, 16, -120],
-      target: [-2, 4, -80],
+      position: [-11, 12, -30],
+      target: [15, 3, 42],
       fov: 46,
       mobile: {
-        position: [5, 17, -123],
-        target: [-2, 4, -80],
+        position: [-11, 13, -32],
+        target: [15, 3, 42],
         fov: 54,
       },
     },
     world: {
-      fog: 0.009,
+      fog: 0.0036,
       key: 1.4,
       practicals: 0.22,
       particles: 0.1,

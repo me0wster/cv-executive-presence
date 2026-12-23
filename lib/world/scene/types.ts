@@ -5,15 +5,21 @@ export interface ScrollWorldScene {
   root: THREE.Group;
   keyLight: THREE.DirectionalLight;
   fillLight: THREE.HemisphereLight;
-  fog: THREE.FogExp2;
   particles: THREE.Points;
   wisps: THREE.Points;
   setColors: (colors: SceneColors) => void;
+  /** How quickly distance fades into the haze. */
+  setHaze: (density: number) => void;
+  /**
+   * The load animation: at 0 the city lies flat (and the wave's origin is set
+   * to the camera), at 1 it stands.
+   */
+  setRise: (progress: number, camera: THREE.Camera) => void;
   /** Lit windows: 0 = dark, 1 = dusk. */
   setWindowGlow: (level: number) => void;
   /**
-   * Bakes the environment and compiles every shader without blocking the
-   * main thread. Resolve before the first render.
+   * Loads the city, bakes the environment and compiles every shader without
+   * blocking the main thread. Wait for it before the first render.
    */
   prepare: (camera: THREE.Camera) => Promise<void>;
   /** Called every frame before rendering (moves the sun's shadow camera with the view). */

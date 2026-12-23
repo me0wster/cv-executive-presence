@@ -5,6 +5,7 @@
   "license": "SEE LICENSE IN LICENSE",
   "scripts": {
     "build": "next build",
+    "build:city": "node scripts/build-city-data.mjs",
     "dev": "next dev --turbopack --port 3999",
     "lint": "eslint .",
     "start": "next start"

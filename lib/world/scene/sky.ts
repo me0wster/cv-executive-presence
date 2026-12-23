@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { SceneColors } from "@/lib/theme/themes";
+import { HORIZON_GLOW } from "@/lib/world/scene/horizon";
 
 /**
  * Direction towards the sun: low in the west-northwest, setting over the
@@ -25,6 +26,7 @@ const skyFragmentShader = /* glsl */ `
   uniform vec3 uSun;
   uniform vec3 uSunDirection;
   varying vec3 vDirection;
+  ${HORIZON_GLOW}
 
   float hash(vec2 p) {
     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -52,13 +54,11 @@ const skyFragmentShader = /* glsl */ `
     float height = max(direction.y, 0.0);
     // Haze at the horizon (the fog colour, so distant buildings melt into
     // it), clearing quickly to the zenith.
-    vec3 color = mix(uHorizon, uZenith, pow(smoothstep(0.0, 0.4, height), 0.55));
+    vec3 color = mix(uHorizon, uZenith, pow(smoothstep(0.0, 0.42, height), 0.75));
     float toSun = max(dot(direction, uSunDirection), 0.0);
     // Forward scattering around the sun, and a warm band along the horizon
     // on the sun's side of the sky.
-    float mie = pow(toSun, 6.0) * 0.32 + pow(toSun, 48.0) * 0.45;
-    float band = pow(toSun, 1.5) * exp(-height * 12.0) * 0.55;
-    color = mix(color, uSun, clamp(mie + band, 0.0, 1.0));
+    color = mix(color, uSun, horizonGlow(toSun, height));
     // High, thin clouds, stretched along the wind and thinning towards the
     // horizon; lit warm on the sun's side.
     vec2 cloudUv = direction.xz / (height + 0.12) * vec2(1.1, 2.6);
