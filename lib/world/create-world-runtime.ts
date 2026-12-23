@@ -14,6 +14,8 @@ export interface CreateWorldRuntimeOptions {
 const SMOOTH_EPS = 0.0008;
 const POINTER_EPS = 0.002;
 const ACTIVITY_MS = 140;
+/** How long the city takes to build itself once loaded. */
+const RISE_MS = 4000;
 
 export function createWorldRuntime(
   options: CreateWorldRuntimeOptions
@@ -53,7 +55,7 @@ export function createWorldRuntime(
   }
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(chapters[0].camera.fov, 1, 0.35, 170);
+  const camera = new THREE.PerspectiveCamera(chapters[0].camera.fov, 1, 0.35, 620);
   const world = buildWorld(scene, {
     particleScale: quality.particles,
     colors: options.colors,
@@ -74,6 +76,8 @@ export function createWorldRuntime(
   let hidden = false;
   // Nothing renders until every shader is compiled (see prepare()).
   let ready = false;
+  /** When the city started to rise; 0 once it stands. */
+  let riseStart = 0;
 
   function wake() {
     activityUntil = performance.now() + ACTIVITY_MS;
@@ -112,7 +116,7 @@ export function createWorldRuntime(
   function applyWorldState(
     state = interpolateWorldState(chapters, progress.smooth)
   ) {
-    world.fog.density = state.fog;
+    world.setHaze(state.fog);
     world.setWindowGlow(state.windows);
     // A strong low sun against a cool, softer sky fill: golden-hour contrast.
     world.keyLight.intensity = 1.8 * state.key;
@@ -150,6 +154,12 @@ export function createWorldRuntime(
       y: targetPointerY,
     });
     applyWorldState();
+    if (riseStart) {
+      const elapsed = (performance.now() - riseStart) / RISE_MS;
+      world.setRise(elapsed, camera);
+      if (elapsed >= 1) riseStart = 0;
+      else activityUntil = performance.now() + ACTIVITY_MS;
+    }
     updateWisps(dt);
     world.beforeRender(camera);
     renderer.render(scene, camera);
@@ -210,6 +220,9 @@ export function createWorldRuntime(
     .then(() => {
       if (!running) return;
       ready = true;
+      cameraRig.apply(progress.smooth);
+      world.setRise(0, camera);
+      riseStart = performance.now();
       wake();
       // The canvas fades in (globals.css) once there is a frame to show.
       requestAnimationFrame(() => {

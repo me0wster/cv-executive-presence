@@ -1,9 +1,11 @@
 import * as THREE from "three";
 import type { SceneColors } from "@/lib/theme/themes";
-import { buildCity } from "@/lib/world/scene/city";
+import { buildCity, type City } from "@/lib/world/scene/city";
+import { loadCityData } from "@/lib/world/scene/city-data";
+import { applyWorldEffects, createWorldUniforms, RISEN } from "@/lib/world/scene/effects";
 import { createSky, SUN_DIRECTION } from "@/lib/world/scene/sky";
 import type { ScrollWorldScene } from "@/lib/world/scene/types";
-import { addWaterDetail } from "@/lib/world/scene/water";
+import { createWaterMaterial } from "@/lib/world/scene/water";
 
 export interface BuildExecutivePresenceWorldOptions {
   particleScale?: number;
@@ -21,7 +23,9 @@ const SHADOW_EXTENT = 30;
 const SHADOW_LOOKAHEAD = 24;
 
 /** Route covered by the camera, south (+z) to north (-z). */
-const ROUTE = { south: 40, north: -170 };
+const ROUTE = { south: 240, north: -60, x: 7 };
+/** How far the load animation's wave travels before everything stands. */
+const RISE_REACH = 420;
 
 function scatter(count: number, fill: (positions: Float32Array, i: number) => void) {
   const positions = new Float32Array(count * 3);
@@ -38,6 +42,9 @@ export function buildExecutivePresenceWorld(
 ): ScrollWorldScene {
   const particleScale = options.particleScale ?? 0.4;
   const routeLength = ROUTE.south - ROUTE.north;
+  const isMobile = Boolean(options.isMobile);
+  let colors = options.colors;
+  const uniforms = createWorldUniforms(colors.background, colors.sun);
   const root = new THREE.Group();
   root.name = "executive-presence";
 
@@ -45,24 +52,18 @@ export function buildExecutivePresenceWorld(
 
   // The floor is the harbour and rivers around the island: smooth water that
   // reflects the sky, broken up by ripples.
-  const waterMaterial = new THREE.MeshStandardMaterial({
-    color: options.colors.water,
-    roughness: 0.1,
-    metalness: 0,
-  });
-  addWaterDetail(waterMaterial);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), waterMaterial);
+  const waterMaterial = createWaterMaterial(options.colors.water, uniforms);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), waterMaterial);
   floor.rotation.x = -Math.PI / 2;
   floor.position.z = (ROUTE.south + ROUTE.north) / 2;
   floor.receiveShadow = shadows;
   root.add(floor);
 
-  const city = buildCity({
-    colors: options.colors,
-    isMobile: Boolean(options.isMobile),
-    shadows,
-  });
-  root.add(city.group);
+  // The city arrives in prepare(): its data downloads while the sky compiles.
+  let city: City | null = null;
+  let disposed = false;
+  const cityData = loadCityData();
+  cityData.catch(() => {}); // handled in prepare()
 
   // The sky, and the same sky as image-based lighting for every surface.
   const sky = createSky(options.colors, options.renderer);
@@ -103,39 +104,30 @@ export function buildExecutivePresenceWorld(
   const lightUp = new THREE.Vector3().crossVectors(SUN_DIRECTION, lightRight);
   const forward = new THREE.Vector3();
   const focus = new THREE.Vector3();
-  const fog = new THREE.FogExp2(options.colors.background, 0.013);
   const background = new THREE.Color(options.colors.background);
-  scene.fog = fog;
   scene.background = background;
 
   // Dust in the air along the whole route.
+  const dust = (color: string, size: number) =>
+    applyWorldEffects(new THREE.PointsMaterial({ color, size, transparent: true, opacity: 0, depthWrite: false }), {
+      uniforms,
+      key: "dust",
+    });
   const particles = new THREE.Points(
-    scatter(Math.max(60, Math.round(360 * particleScale)), (p, i) => {
-      p[i] = (Math.random() - 0.5) * 30;
+    scatter(Math.max(90, Math.round(520 * particleScale)), (p, i) => {
+      p[i] = ROUTE.x + (Math.random() - 0.5) * 30;
       p[i + 1] = 1 + Math.random() * 16;
       p[i + 2] = ROUTE.north + Math.random() * routeLength;
     }),
-    new THREE.PointsMaterial({
-      color: options.colors.particles,
-      size: 0.06,
-      transparent: true,
-      opacity: 0.25,
-      depthWrite: false,
-    })
+    dust(options.colors.particles, 0.06)
   );
   const wisps = new THREE.Points(
     scatter(Math.max(24, Math.round(90 * particleScale)), (p, i) => {
-      p[i] = (Math.random() - 0.5) * 18;
-      p[i + 1] = 1.5 + Math.random() * 6;
+      p[i] = ROUTE.x + (Math.random() - 0.5) * 18;
+      p[i + 1] = 4 + Math.random() * 9;
       p[i + 2] = ROUTE.north + Math.random() * routeLength;
     }),
-    new THREE.PointsMaterial({
-      color: options.colors.wisps,
-      size: 0.1,
-      transparent: true,
-      opacity: 0.12,
-      depthWrite: false,
-    })
+    dust(options.colors.wisps, 0.1)
   );
   root.add(particles, wisps);
 
@@ -154,10 +146,12 @@ export function buildExecutivePresenceWorld(
     root,
     keyLight,
     fillLight,
-    fog,
     particles,
     wisps,
-    setColors(colors) {
+    setColors(next) {
+      colors = next;
+      uniforms.uHazeColor.value.set(colors.background);
+      uniforms.uHazeSun.value.set(colors.sun);
       waterMaterial.color.set(colors.water);
       sky.setColors(colors);
       // Before prepare() has run there is nothing to re-bake yet.
@@ -165,17 +159,40 @@ export function buildExecutivePresenceWorld(
       keyLight.color.set(colors.keyLight);
       fillLight.color.set(colors.skyLight);
       fillLight.groundColor.set(colors.groundLight);
-      fog.color.set(colors.background);
       background.set(colors.background);
-      (particles.material as THREE.PointsMaterial).color.set(colors.particles);
-      (wisps.material as THREE.PointsMaterial).color.set(colors.wisps);
-      city.setColors(colors);
+      particles.material.color.set(colors.particles);
+      wisps.material.color.set(colors.wisps);
+      city?.setColors(colors);
     },
-    setWindowGlow: city.setWindowGlow,
+    setHaze(density) {
+      uniforms.uHazeDensity.value = density;
+    },
+    setWindowGlow(level) {
+      city?.setWindowGlow(level);
+    },
+    setRise(progress, camera) {
+      // Slow where the buildings are close and large, then sweeping away.
+      uniforms.uRise.value = progress >= 1 ? RISEN : RISE_REACH * progress ** 2.6;
+      if (progress <= 0) uniforms.uRiseOrigin.value.set(camera.position.x, camera.position.z);
+    },
     async prepare(camera) {
       const { renderer } = options;
-      if (!renderer) return;
       await sky.precompile();
+      try {
+        const data = await cityData;
+        if (disposed) return;
+        city = await buildCity({ data, colors, uniforms, isMobile, shadows });
+        if (disposed) {
+          city.dispose();
+          return;
+        }
+        city.setColors(colors); // in case the theme changed meanwhile
+        root.add(city.group);
+      } catch (error) {
+        // Without the city there is still the harbour and the sky.
+        console.warn("The city could not be loaded", error);
+      }
+      if (!renderer) return;
       scene.environment = sky.bake();
       // The environment map changes every material's shader, so compile
       // after baking.
@@ -203,7 +220,8 @@ export function buildExecutivePresenceWorld(
       keyLight.updateMatrixWorld();
     },
     dispose() {
-      city.dispose();
+      disposed = true;
+      city?.dispose();
       sky.dispose();
       scene.environment = null;
       scene.remove(keyLight.target);

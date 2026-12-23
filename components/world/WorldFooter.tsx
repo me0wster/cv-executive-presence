@@ -13,6 +13,11 @@ interface WorldFooterProps {
   onNavigate: (index: number) => void;
 }
 
+const MAP_CREDITS = [
+  { label: "NYC Open Data", href: "https://opendata.cityofnewyork.us" },
+  { label: "© OpenStreetMap contributors", href: "https://www.openstreetmap.org/copyright" },
+];
+
 export function WorldFooter({ year, onNavigate }: WorldFooterProps) {
   const name = `${personInfo.firstName} ${personInfo.lastName}`;
   const socials = [
@@ -24,9 +29,29 @@ export function WorldFooter({ year, onNavigate }: WorldFooterProps) {
   return (
     <footer className="world-footer relative z-10 px-4 pb-8 sm:px-6 lg:px-8">
       <div className="world-scrim mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-5 py-4 sm:flex-row sm:px-6">
-        <p className="text-xs tracking-[0.16em] text-[var(--world-bone-dim)]">
-          © {year} {name}
-        </p>
+        <div className="text-center text-xs text-[var(--world-bone-dim)] sm:text-left">
+          <p className="tracking-[0.16em]">
+            © {year} {name}
+          </p>
+          {/* Required by the licences of the data behind the 3D city. */}
+          <p className="mt-1.5">
+            City data:{" "}
+            {MAP_CREDITS.map(({ label, href }, i) => (
+              <span key={href}>
+                {i > 0 && ", "}
+                <a
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="world-focus rounded-sm underline decoration-[var(--world-line)] underline-offset-2 transition-colors hover:text-[var(--world-accent)]"
+                >
+                  {label}
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              </span>
+            ))}
+          </p>
+        </div>
 
         <div className="flex items-center gap-2">
           {socials.map(({ label, href, Icon }) => {
