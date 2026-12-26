@@ -39,7 +39,6 @@ Given that feature description, do this:
 2. **Create the branch and spec file** by running `.specify/scripts/bash/create-new-feature.sh` once, with `--json`, `--short-name` and the feature description:
 
    - Bash example: `.specify/scripts/bash/create-new-feature.sh --json --short-name "user-auth" "Add user authentication"`
-   - PowerShell example: `.specify/scripts/bash/create-new-feature.sh -Json -ShortName "user-auth" "Add user authentication"`
 
    **IMPORTANT**:
    - Do not pass `--number`: the script fetches all remotes and takes the next free number across every branch and specs directory

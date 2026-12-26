@@ -4,13 +4,13 @@ import type { ScrollProgressState } from "@/lib/world/types";
 /** How quickly the camera catches up with the scroll position. */
 const DAMPING = 5.2;
 
-export interface ScrollConductorOptions {
+interface ScrollConductorOptions {
   sections: HTMLElement[];
   reducedMotion?: boolean;
   onUpdate?: (state: ScrollProgressState) => void;
 }
 
-export interface ScrollConductor {
+interface ScrollConductor {
   start: () => void;
   destroy: () => void;
 }
@@ -25,9 +25,6 @@ export function createScrollConductor(
   options: ScrollConductorOptions
 ): ScrollConductor {
   const sections = options.sections;
-  if (!sections.length) {
-    throw new Error("createScrollConductor requires sections");
-  }
 
   const reduce = Boolean(options.reducedMotion);
   const onUpdate = options.onUpdate ?? (() => undefined);
@@ -35,22 +32,21 @@ export function createScrollConductor(
   let anchors: number[] = [];
   let exact = 0;
   let smooth = 0;
-  let running = false;
   let frame = 0;
   let lastTime = 0;
   let dirty = true;
   let widthAtMeasure = 0;
-  let resizeObserver: ResizeObserver | null = null;
+  // Fonts and panels change the sections' heights after the first measure.
+  const resizeObserver = new ResizeObserver(() => {
+    measure();
+    readScroll();
+  });
 
-  function maxScroll() {
-    return Math.max(
+  function measure() {
+    const max = Math.max(
       1,
       document.documentElement.scrollHeight - window.innerHeight
     );
-  }
-
-  function measure() {
-    const max = maxScroll();
     widthAtMeasure = window.innerWidth;
     anchors = sections.map((element, index) => {
       if (index === 0) return 0;
@@ -63,19 +59,14 @@ export function createScrollConductor(
     for (let index = 1; index < anchors.length; index += 1) {
       anchors[index] = Math.max(anchors[index], anchors[index - 1] + 1);
     }
-
-    dirty = true;
   }
 
   function progressAt(y: number) {
-    if (!anchors.length) measure();
-    y = clamp(y, 0, maxScroll());
-    if (y <= anchors[0]) return 0;
+    y = Math.max(0, y);
 
     for (let index = 0; index < anchors.length - 1; index += 1) {
       if (y <= anchors[index + 1]) {
-        const span = Math.max(1, anchors[index + 1] - anchors[index]);
-        return index + clamp((y - anchors[index]) / span, 0, 1);
+        return index + (y - anchors[index]) / (anchors[index + 1] - anchors[index]);
       }
     }
 
@@ -93,11 +84,9 @@ export function createScrollConductor(
 
   function readScroll() {
     exact = progressAt(window.scrollY);
-    dirty = true;
   }
 
   function tick(now: number) {
-    if (!running) return;
     const dt = lastTime ? Math.min((now - lastTime) / 1000, 1 / 30) : 1 / 60;
     lastTime = now;
 
@@ -111,10 +100,6 @@ export function createScrollConductor(
     }
 
     frame = requestAnimationFrame(tick);
-  }
-
-  function onScroll() {
-    readScroll();
   }
 
   function onResize() {
@@ -132,50 +117,38 @@ export function createScrollConductor(
       lastTime = 0;
       return;
     }
-    if (running && !frame) frame = requestAnimationFrame(tick);
+    if (!frame) frame = requestAnimationFrame(tick);
     readScroll();
   }
 
   function start() {
-    if (running) return;
-    running = true;
     measure();
     exact = progressAt(window.scrollY);
     smooth = exact;
 
-    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("scroll", readScroll, { passive: true });
     window.addEventListener("resize", onResize, { passive: true });
     window.addEventListener("orientationchange", onResize, { passive: true });
     window.addEventListener("pageshow", onResize);
     window.addEventListener("hashchange", onResize);
     document.addEventListener("visibilitychange", onVisibility);
 
-    if (typeof ResizeObserver !== "undefined") {
-      resizeObserver = new ResizeObserver(() => {
-        measure();
-        readScroll();
-      });
-      sections.forEach((section) => resizeObserver!.observe(section));
-    }
+    sections.forEach((section) => resizeObserver.observe(section));
 
-    lastTime = 0;
     frame = requestAnimationFrame(tick);
   }
 
   function stop() {
-    if (!running) return;
-    running = false;
     cancelAnimationFrame(frame);
     frame = 0;
 
-    window.removeEventListener("scroll", onScroll);
+    window.removeEventListener("scroll", readScroll);
     window.removeEventListener("resize", onResize);
     window.removeEventListener("orientationchange", onResize);
     window.removeEventListener("pageshow", onResize);
     window.removeEventListener("hashchange", onResize);
     document.removeEventListener("visibilitychange", onVisibility);
-    resizeObserver?.disconnect();
-    resizeObserver = null;
+    resizeObserver.disconnect();
   }
 
   return { start, destroy: stop };

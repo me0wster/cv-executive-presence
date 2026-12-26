@@ -5,6 +5,7 @@ import { KINDS, type CityData, type MaterialKind, type Outline } from "@/lib/wor
 import {
   applyWorldEffects,
   createRisingDepthMaterial,
+  type RiseMode,
   type WorldUniforms,
 } from "@/lib/world/scene/effects";
 import { createFacadeMaterial, type WindowUniforms } from "@/lib/world/scene/facade";
@@ -97,7 +98,7 @@ function createFlightPath() {
   };
 }
 
-export interface CityOptions {
+interface CityOptions {
   data: CityData;
   colors: SceneColors;
   uniforms: WorldUniforms;
@@ -118,7 +119,6 @@ const UP = new THREE.Vector3(0, 1, 0);
 
 export async function buildCity({ data, colors, uniforms, isMobile, shadows = false }: CityOptions): Promise<City> {
   const group = new THREE.Group();
-  group.name = "city";
   const disposables: Array<{ dispose: () => void }> = [];
   const keep = <T extends { dispose: () => void }>(item: T) => {
     disposables.push(item);
@@ -126,7 +126,7 @@ export async function buildCity({ data, colors, uniforms, isMobile, shadows = fa
   };
   const flight = createFlightPath();
   const random = createRandom(1811); // 1811: the year the Manhattan grid was laid out
-  const surface = (parameters: THREE.MeshStandardMaterialParameters, key = "surface", rise: "none" | "up" | "along" = "none") =>
+  const surface = (parameters: THREE.MeshStandardMaterialParameters, key = "surface", rise: RiseMode = "none") =>
     keep(applyWorldEffects(new THREE.MeshStandardMaterial(parameters), { uniforms, rise, key }));
 
   const depthBoxes = keep(createRisingDepthMaterial(uniforms, true));
@@ -141,9 +141,9 @@ export async function buildCity({ data, colors, uniforms, isMobile, shadows = fa
     matrix.compose(position.set(x, y, z), quaternion.setFromAxisAngle(UP, turn), scale.set(sx, sy, sz));
 
   /** Groups items by block along the island. */
-  const byBlock = (count: number, z: ArrayLike<number>, use: (i: number) => boolean) => {
+  const byBlock = (z: ArrayLike<number>, use: (i: number) => boolean) => {
     const blocks = new Map<number, number[]>();
-    for (let i = 0; i < count; i += 1) {
+    for (let i = 0; i < z.length; i += 1) {
       if (!use(i)) continue;
       const key = Math.floor(z[i] / BLOCK);
       const list = blocks.get(key);
@@ -177,7 +177,7 @@ export async function buildCity({ data, colors, uniforms, isMobile, shadows = fa
 
   const cityBlocks: Array<{ mesh: THREE.InstancedMesh; items: number[]; shade: Float32Array }> = [];
   for (const shore of [0, 1]) {
-    for (const items of byBlock(boxes.count, boxes.z, (i) => boxes.shore[i] === shore && drawn(i))) {
+    for (const items of byBlock(boxes.z, (i) => boxes.shore[i] === shore && drawn(i))) {
       // Shares the box itself; only the per-building data differs.
       const geometry = new THREE.BufferGeometry();
       geometry.setIndex(unitBox.index);
@@ -254,7 +254,6 @@ export async function buildCity({ data, colors, uniforms, isMobile, shadows = fa
   const waterMat = keep(createWaterMaterial(colors.water, uniforms));
 
   const addGround = (outlines: Outline[], material: THREE.Material, y: number, order = 0) => {
-    if (outlines.length === 0) return;
     const shapes = outlines.map((outline) => new THREE.Shape(outline.map(([x, z]) => new THREE.Vector2(x, -z))));
     const mesh = new THREE.Mesh(keep(new THREE.ShapeGeometry(shapes).rotateX(-Math.PI / 2)), material);
     mesh.position.y = y;
@@ -361,7 +360,7 @@ export async function buildCity({ data, colors, uniforms, isMobile, shadows = fa
     const canopy = keep(new THREE.IcosahedronGeometry(0.16, 0).translate(0, 0.13, 0));
     const { x, z, inPark } = data.trees;
     const planted = (i: number) => !isMobile || i % 3 === 0;
-    for (const items of byBlock(x.length, z, planted)) {
+    for (const items of byBlock(z, planted)) {
       const mesh = keep(new THREE.InstancedMesh(canopy, treeMat, items.length));
       const looks: Array<[number, number, number]> = [];
       items.forEach((i, n) => {

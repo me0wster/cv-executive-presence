@@ -1,5 +1,3 @@
-"use client";
-
 import { ThemeSwitcher } from "@/components/world/ThemeSwitcher";
 import {
   CloseIcon,
@@ -197,7 +195,7 @@ export function WorldNav({
         >
           {/* The visible word is the current section, so say what the button is. */}
           <span className="sr-only">{menuOpen ? "" : "Menu, "}</span>
-          <span className="max-[359px]:sr-only">{menuOpen ? "Close" : chapters[activeChapter]?.label ?? "Menu"}</span>
+          <span className="max-[359px]:sr-only">{menuOpen ? "Close" : chapters[activeChapter].label}</span>
           {menuOpen ? <span className="sr-only"> menu</span> : null}
           {menuOpen ? (
             <CloseIcon className="h-4 w-4" />

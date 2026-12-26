@@ -6,15 +6,14 @@ const _position = new THREE.Vector3();
 const _target = new THREE.Vector3();
 const _direction = new THREE.Vector3();
 
-export interface CameraRigOptions {
+interface CameraRigOptions {
   waypoints: CameraWaypoint[];
   camera: THREE.PerspectiveCamera;
   isMobile?: () => boolean;
 }
 
-export interface CameraRig {
+interface CameraRig {
   apply: (progress: number, pointer?: { x: number; y: number }) => void;
-  dispose: () => void;
 }
 
 function aspectFix(): number {
@@ -77,16 +76,16 @@ export function createCameraRig(options: CameraRigOptions): CameraRig {
     apply(progress: number, pointer = { x: 0, y: 0 }) {
       build();
       const last = waypoints.length - 1;
-      const u = clamp(progress / last, 0, 1);
+      const u = progress / last;
       curveP.getPoint(u, _position);
       curveT.getPoint(u, _target);
 
-      const index = clamp(Math.floor(progress), 0, last - 1);
-      const local = clamp(progress - index, 0, 1);
+      const index = Math.min(Math.floor(progress), last - 1);
+      const local = progress - index;
       let fov = lerp(views[index].fov, views[index + 1].fov, local);
       fov = fitAspect(_position, _target, fov);
 
-      const parallax = 1 - clamp(progress / 1.6, 0, 1) * 0.55;
+      const parallax = 1 - Math.min(progress / 1.6, 1) * 0.55;
       _position.x += pointer.x * 0.62 * parallax;
       _position.y += pointer.y * 0.34 * parallax;
       _target.x -= pointer.x * 0.2 * parallax;
@@ -99,10 +98,6 @@ export function createCameraRig(options: CameraRigOptions): CameraRig {
         camera.fov = fov;
         camera.updateProjectionMatrix();
       }
-    },
-    dispose() {
-      curveP.points.length = 0;
-      curveT.points.length = 0;
     },
   };
 }

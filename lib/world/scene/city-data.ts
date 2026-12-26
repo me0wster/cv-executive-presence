@@ -16,7 +16,7 @@ const DATA_VERSION = 1;
 export const KINDS = ["glass", "stone", "brick", "brownstone", "plain"] as const;
 export type MaterialKind = (typeof KINDS)[number];
 
-export interface CityBoxes {
+interface CityBoxes {
   count: number;
   x: Float32Array;
   z: Float32Array;
@@ -48,7 +48,6 @@ export interface LandmarkSite {
 }
 
 export interface BridgeSite {
-  name: string;
   x: number;
   z: number;
   turn: number;
@@ -167,8 +166,8 @@ function decode(buffer: ArrayBuffer): CityData {
     shores: land.slice(header.manhattanRings),
     parks: outlines("park"),
     water: outlines("water"),
-    bridges: header.bridges.map(({ y, x, span, half, tower, deck, width, stone, ...rest }) => ({
-      ...rest,
+    bridges: header.bridges.map(({ y, x, span, half, tower, deck, width, stone, turn }) => ({
+      turn,
       x: x / U,
       z: -y / U,
       span: span / U,

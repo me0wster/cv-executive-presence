@@ -1,5 +1,3 @@
-"use client";
-
 import { worldChapters as chapters } from "@/lib/world/chapters";
 import { cn, isPlainClick } from "@/lib/utils";
 

@@ -1,12 +1,3 @@
-/**
- * Type definitions for Executive CV
- * Based on data-model.md from specs/002-executive-redesign/
- */
-
-// ============================================================================
-// Person & Identity
-// ============================================================================
-
 export interface PersonInfo {
   firstName: string;
   lastName: string;
@@ -23,10 +14,6 @@ export interface PersonInfo {
   monogram?: string;
 }
 
-// ============================================================================
-// Experience
-// ============================================================================
-
 export interface ExperienceEntry {
   company: string;
   title: string;
@@ -39,11 +26,7 @@ export interface ExperienceEntry {
   order: number;
 }
 
-// ============================================================================
-// Projects
-// ============================================================================
-
-export type SourcePlatform = "github" | "gitlab";
+type SourcePlatform = "github" | "gitlab";
 
 export interface ProjectEntry {
   id: string;
@@ -58,11 +41,7 @@ export interface ProjectEntry {
   order: number;
 }
 
-// ============================================================================
-// Skills
-// ============================================================================
-
-export type SkillProficiency = "expert" | "proficient" | "familiar";
+type SkillProficiency = "expert" | "proficient" | "familiar";
 
 export interface Skill {
   name: string;

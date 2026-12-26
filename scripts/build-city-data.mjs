@@ -48,10 +48,6 @@ function project(lon, lat) {
 /** Everything outside this is dropped (metres, in the turned frame). */
 const EXTENT = { x0: -9000, x1: 9000, y0: -16000, y1: 16000 };
 
-/* -------------------------------------------------------------------------- */
-/* Downloads                                                                  */
-/* -------------------------------------------------------------------------- */
-
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function cached(name, request) {
@@ -98,10 +94,6 @@ async function overpass(name, query) {
   });
   return result.elements;
 }
-
-/* -------------------------------------------------------------------------- */
-/* Geometry                                                                   */
-/* -------------------------------------------------------------------------- */
 
 function signedArea(ring) {
   let sum = 0;
@@ -345,10 +337,6 @@ function outerRings(element) {
   return stitch(outers, true).map((line) => line.map((p) => project(p.lon, p.lat)));
 }
 
-/* -------------------------------------------------------------------------- */
-/* Materials and colours                                                      */
-/* -------------------------------------------------------------------------- */
-
 const KIND = { glass: 0, stone: 1, brick: 2, brownstone: 3, plain: 4 };
 
 /** Used where no colour is recorded. */
@@ -387,7 +375,7 @@ function tameColour(hex) {
 }
 
 /** A repeatable 0–1 value from a number, so rebuilding gives the same city. */
-function hash(seed, salt = 0) {
+function hash(seed, salt) {
   let t = (Math.imul(seed | 0, 0x9e3779b1) ^ Math.imul(salt + 1, 0x85ebca6b)) >>> 0;
   t = Math.imul(t ^ (t >>> 15), t | 1);
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
@@ -738,7 +726,7 @@ for (const element of green) {
       const [x, y] = centroid(ring);
       if (onManhattan.find(x, y)) parkRings.push({ points: simplify(ring, 4), size, name: tags.name });
     } else if (tags.natural === "water" && size > 600) {
-      waterRings.push({ points: simplify(ring, 2.5), size, name: tags.name, river: tags.water === "river" });
+      waterRings.push({ points: simplify(ring, 2.5), name: tags.name, river: tags.water === "river" });
     } else if ((tags.leisure === "pitch" || tags.landuse === "grass") && size > 1800) {
       clearings.push({ ring });
     }
@@ -834,8 +822,7 @@ const finalBoxes = boxes.filter((box) => {
 /* Pack                                                                       */
 /* -------------------------------------------------------------------------- */
 
-// Neighbours next to each other: compresses better, and the runtime cuts the
-// list into chunks for culling.
+// Neighbours next to each other: compresses better.
 const order = (y, x) => Math.floor(-y / 150) * 100000 + x;
 finalBoxes.sort((a, b) => order(a.y, a.x) - order(b.y, b.x));
 trees.sort((a, b) => order(a[1], a[0]) - order(b[1], b[0]));
@@ -939,7 +926,6 @@ const header = Buffer.from(
 const length = Buffer.alloc(4);
 length.writeUInt32LE(header.length);
 const packed = gzipSync(Buffer.concat([length, header, ...chunks]), { level: 9 });
-mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, packed);
 
 console.log(`  ${footprints.length} footprints, ${withParts} of them with surveyed parts; ${jerseyCount} in New Jersey`);

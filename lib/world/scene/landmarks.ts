@@ -37,7 +37,7 @@ class FacetBuilder {
 
   /** A wall between two corners, from one height to another. */
   wall(a: [number, number], b: [number, number], y0: number, y1: number) {
-    const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const along: Point = [(b[0] - a[0]) / length, 0, (b[1] - a[1]) / length];
     const origin: Point = [a[0], 0, a[1]];
     this.triangle([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], origin, along);
@@ -144,8 +144,6 @@ function liberty(site: LandmarkSite) {
   return { stone, copper, flame };
 }
 
-/* --------------------------------- Bridges -------------------------------- */
-
 function bridge(site: BridgeSite) {
   const { span, half, tower, deck, width, stone } = site;
   const solids: THREE.BufferGeometry[] = [];
@@ -217,9 +215,7 @@ function bridge(site: BridgeSite) {
   return { solid: mergeGeometries(solids), cables };
 }
 
-/* ---------------------------------- Build --------------------------------- */
-
-export interface LandmarkMaterials {
+interface LandmarkMaterials {
   glassFacade: THREE.Material;
   stoneFacade: THREE.Material;
   granite: THREE.Material;
@@ -231,7 +227,6 @@ export interface LandmarkMaterials {
 
 export function buildLandmarks(data: CityData, materials: LandmarkMaterials, shadows: boolean) {
   const group = new THREE.Group();
-  group.name = "landmarks";
   const geometries: THREE.BufferGeometry[] = [];
 
   const add = (geometry: THREE.BufferGeometry, material: THREE.Material, site: { x: number; z: number; turn?: number }) => {

@@ -6,7 +6,7 @@ import { interpolateWorldState } from "@/lib/world/world-state";
 import { worldConfig } from "@/lib/world/world-config";
 import type { ScrollProgressState, WorldRuntimeHandles } from "@/lib/world/types";
 
-export interface CreateWorldRuntimeOptions {
+interface CreateWorldRuntimeOptions {
   canvas: HTMLCanvasElement;
   colors: SceneColors;
 }
@@ -45,19 +45,11 @@ export function createWorldRuntime(
 
   const renderer = new THREE.WebGLRenderer({
     canvas: options.canvas,
-    antialias: quality.dpr >= 1.25,
-    alpha: false,
     // Keeps parks off the water (see city.ts).
     stencil: true,
-    powerPreference: "default",
   });
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1;
   renderer.shadowMap.enabled = shadowsEnabled;
-  if (shadowsEnabled) {
-    renderer.shadowMap.type = THREE.PCFShadowMap;
-  }
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(chapters[0].camera.fov, 1, 0.35, 620);
@@ -106,7 +98,6 @@ export function createWorldRuntime(
     if (hidden) {
       cancelAnimationFrame(frame);
       frame = 0;
-      lastTime = 0;
       return;
     }
     wake();
@@ -130,19 +121,16 @@ export function createWorldRuntime(
     wake();
   }
 
-  function applyWorldState(
-    state = interpolateWorldState(chapters, progress.smooth)
-  ) {
+  function applyWorldState() {
+    const state = interpolateWorldState(chapters, progress.smooth);
     world.setHaze(state.fog);
     world.setWindowGlow(state.windows);
     // A strong low sun against a cool, softer sky fill: golden-hour contrast.
     world.keyLight.intensity = 1.8 * state.key;
     world.fillLight.intensity = 0.28 + state.practicals * 0.2;
-    const particleMaterial = world.particles.material as THREE.PointsMaterial;
     // Kept faint: a hint of dust in the low sun, not snow.
-    particleMaterial.opacity = 0.05 + state.particles * 0.12;
-    const wispMaterial = world.wisps.material as THREE.PointsMaterial;
-    wispMaterial.opacity = 0.03 + state.particles * 0.08;
+    world.particles.material.opacity = 0.05 + state.particles * 0.12;
+    world.wisps.material.opacity = 0.03 + state.particles * 0.08;
   }
 
   function updateWisps(dt: number) {
@@ -184,11 +172,6 @@ export function createWorldRuntime(
   }
 
   function tick(now: number) {
-    if (!running || hidden) {
-      frame = 0;
-      return;
-    }
-
     const raw = lastTime ? (now - lastTime) / 1000 : 0;
     const dt = Math.min(raw || 1 / 60, 0.05);
     lastTime = now;
@@ -306,7 +289,6 @@ export function createWorldRuntime(
       document.removeEventListener("visibilitychange", onVisibilityChange);
       options.canvas.removeEventListener("webglcontextrestored", onContextRestored);
       world.dispose();
-      cameraRig.dispose();
       renderer.dispose();
       scene.clear();
     },

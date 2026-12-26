@@ -1,16 +1,14 @@
-"use client";
-
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { getSceneColors, getTheme } from "@/lib/theme/themes";
 import { useTheme } from "@/lib/theme/use-theme";
 import { createWorldRuntime } from "@/lib/world/create-world-runtime";
 import type { ScrollProgressState } from "@/lib/world/types";
 
 interface ScrollWorldCanvasProps {
-  progressSinkRef: React.MutableRefObject<
+  progressSinkRef: RefObject<
     ((progress: ScrollProgressState) => void) | null
   >;
-  latestProgressRef: React.MutableRefObject<ScrollProgressState | null>;
+  latestProgressRef: RefObject<ScrollProgressState | null>;
   /** Called if the 3D scene cannot start (no WebGL, say). */
   onUnavailable: (unavailable: true) => void;
 }
@@ -48,13 +46,12 @@ export function ScrollWorldCanvas({
       return;
     }
     runtimeRef.current = runtime;
-    progressSinkRef.current = (progress) => runtime.update(progress);
+    progressSinkRef.current = runtime.update;
     if (latestProgressRef.current) {
       runtime.update(latestProgressRef.current);
     }
 
-    const onResize = () => runtime.resize();
-    window.addEventListener("resize", onResize, { passive: true });
+    window.addEventListener("resize", runtime.resize, { passive: true });
 
     const onPointerMove = (event: PointerEvent) => {
       runtime.setPointer(
@@ -68,11 +65,9 @@ export function ScrollWorldCanvas({
     }
 
     return () => {
-      window.removeEventListener("resize", onResize);
+      window.removeEventListener("resize", runtime.resize);
       window.removeEventListener("pointermove", onPointerMove);
-      if (progressSinkRef.current) {
-        progressSinkRef.current = null;
-      }
+      progressSinkRef.current = null;
       runtime.dispose();
       runtimeRef.current = null;
     };

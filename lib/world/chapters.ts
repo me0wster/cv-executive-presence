@@ -11,7 +11,6 @@ export const worldChapters: WorldChapter[] = [
   {
     id: "hero",
     label: "Intro",
-    scrollWeight: 1,
     copy: {
       eyebrow: "Executive Presence",
       title: `${personInfo.firstName} ${personInfo.lastName}`,
@@ -38,11 +37,9 @@ export const worldChapters: WorldChapter[] = [
   {
     id: "about",
     label: "About",
-    scrollWeight: 0.85,
     copy: {
       eyebrow: "Who I Am",
       title: aboutContent.headline,
-      body: aboutContent.subheadline,
     },
     camera: {
       position: [6, 9, 196],
@@ -65,7 +62,6 @@ export const worldChapters: WorldChapter[] = [
   {
     id: "experience",
     label: "Experience",
-    scrollWeight: 1,
     copy: {
       eyebrow: "Career Journey",
       title: "Experience",
@@ -92,11 +88,9 @@ export const worldChapters: WorldChapter[] = [
   {
     id: "skills",
     label: "Skills",
-    scrollWeight: 0.9,
     copy: {
       eyebrow: "Expertise",
       title: "Skills",
-      body: "Platform engineering, cloud architecture, and generative AI at scale.",
     },
     camera: {
       position: [9, 10, 102],
@@ -119,7 +113,6 @@ export const worldChapters: WorldChapter[] = [
   {
     id: "projects",
     label: "Projects",
-    scrollWeight: 0.9,
     copy: {
       eyebrow: "Selected Work",
       title: "Projects",
@@ -146,7 +139,6 @@ export const worldChapters: WorldChapter[] = [
   {
     id: "contact",
     label: "Contact",
-    scrollWeight: 0.8,
     copy: {
       eyebrow: "Get in Touch",
       title: "Contact",

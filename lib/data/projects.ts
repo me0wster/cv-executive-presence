@@ -1,6 +1,6 @@
 import type { ProjectEntry } from "@/lib/types";
 
-export const projectEntries: ProjectEntry[] = [
+const projectEntries: ProjectEntry[] = [
   {
     id: "developer-portal",
     title: "Developer Portal",

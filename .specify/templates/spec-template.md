@@ -5,13 +5,6 @@
 **Status**: Draft  
 **Input**: User description: "$ARGUMENTS"
 
-**Constitution Alignment**: This specification must align with CV-TUI Constitution v1.0.0 principles:
-- Terminal Aesthetic First
-- Component-Driven Architecture
-- Keyboard-First Interaction
-- Theme Flexibility
-- Content as Code
-
 ## User Scenarios & Testing *(mandatory)*
 
 <!--

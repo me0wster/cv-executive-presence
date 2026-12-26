@@ -1,9 +1,5 @@
 import type { SkillCategory } from "@/lib/types";
 
-/**
- * Skills organized by category
- * Proficiency levels: expert, proficient, familiar
- */
 export const skillCategories: SkillCategory[] = [
   {
     id: "platform",
@@ -82,22 +78,10 @@ export const skillCategories: SkillCategory[] = [
     id: "certifications",
     name: "Certifications",
     skills: [
-      {
-        name: "Certified Backstage Associate (Exam Developer)",
-        proficiency: "expert",
-      },
-      {
-        name: "Certified Cloud Native Platform Engineering Associate (CNPA)",
-        proficiency: "expert",
-      },
-      {
-        name: "GitLab Professional Services Engineer",
-        proficiency: "expert",
-      },
-      {
-        name: "AWS Solutions Architect Associate",
-        proficiency: "expert",
-      },
+      { name: "Certified Backstage Associate (Exam Developer)" },
+      { name: "Certified Cloud Native Platform Engineering Associate (CNPA)" },
+      { name: "GitLab Professional Services Engineer" },
+      { name: "AWS Solutions Architect Associate" },
     ],
     order: 6,
   },

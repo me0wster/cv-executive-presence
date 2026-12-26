@@ -2,11 +2,10 @@ import * as THREE from "three";
 import type { SceneColors } from "@/lib/theme/themes";
 
 export interface ScrollWorldScene {
-  root: THREE.Group;
   keyLight: THREE.DirectionalLight;
   fillLight: THREE.HemisphereLight;
-  particles: THREE.Points;
-  wisps: THREE.Points;
+  particles: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
+  wisps: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
   setColors: (colors: SceneColors) => void;
   /** How quickly distance fades into the haze. */
   setHaze: (density: number) => void;

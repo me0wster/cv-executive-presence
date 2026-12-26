@@ -1,5 +1,3 @@
-"use client";
-
 import { CheckIcon } from "@/components/world/ui/icons";
 import { getTheme, themes, type ThemeId } from "@/lib/theme/themes";
 import { useTheme } from "@/lib/theme/use-theme";
@@ -162,7 +160,6 @@ function ThemeOption({
         </span>
       </span>
       <CheckIcon
-        aria-hidden="true"
         className={cn(
           "h-4 w-4 shrink-0 text-[var(--world-accent)] transition-opacity",
           checked ? "opacity-100" : "opacity-0",

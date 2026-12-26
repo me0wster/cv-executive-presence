@@ -52,7 +52,7 @@ const skyFragmentShader = /* glsl */ `
   void main() {
     vec3 direction = normalize(vDirection);
     float height = max(direction.y, 0.0);
-    // Haze at the horizon (the fog colour, so distant buildings melt into
+    // Haze at the horizon (the haze colour, so distant buildings melt into
     // it), clearing quickly to the zenith.
     vec3 color = mix(uHorizon, uZenith, pow(smoothstep(0.0, 0.42, height), 0.75));
     float toSun = max(dot(direction, uSunDirection), 0.0);
@@ -104,7 +104,6 @@ export function createSky(colors: SceneColors, renderer?: THREE.WebGLRenderer) {
   const geometry = new THREE.SphereGeometry(1, 48, 24);
   const material = createSkyMaterial(colors);
   const mesh = new THREE.Mesh(geometry, material);
-  mesh.name = "sky";
   mesh.frustumCulled = false;
   mesh.renderOrder = -1000;
 

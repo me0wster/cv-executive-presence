@@ -2,7 +2,7 @@ import { buildExecutivePresenceWorld } from "@/lib/world/scene/build-executive-p
 import { worldChapters } from "@/lib/world/chapters";
 import type { QualityProfile } from "@/lib/world/types";
 
-export const worldQuality = {
+const worldQuality = {
   mobile: {
     dpr: 1,
     shadows: 0,

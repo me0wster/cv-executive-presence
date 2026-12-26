@@ -19,12 +19,6 @@ const ScrollWorldCanvas = dynamic(
   { ssr: false },
 );
 
-const initialProgress: ScrollProgressState = {
-  smooth: 0,
-  smoothIndex: 0,
-  smoothNext: 0,
-};
-
 /** Fraction of the viewport height used as the "reading line" for the active chapter. */
 const READING_LINE = 0.35;
 
@@ -40,7 +34,7 @@ export function ScrollWorldExperience({
   const worldProgressRef = useRef<
     ((progress: ScrollProgressState) => void) | null
   >(null);
-  const latestProgressRef = useRef<ScrollProgressState>(initialProgress);
+  const latestProgressRef = useRef<ScrollProgressState | null>(null);
   const [activeChapter, setActiveChapter] = useState(0);
   // Null until the preference has been read, so the 3D code is never fetched
   // for someone who does not want motion.
@@ -72,7 +66,6 @@ export function ScrollWorldExperience({
     const sections = Array.from(
       document.querySelectorAll<HTMLElement>("[data-cam]"),
     );
-    if (!sections.length) return;
 
     const conductor = createScrollConductor({
       sections,
@@ -94,7 +87,6 @@ export function ScrollWorldExperience({
     const sections = worldChapters
       .map((chapter) => document.getElementById(chapter.id))
       .filter((el): el is HTMLElement => Boolean(el));
-    if (!sections.length) return;
 
     let frame = 0;
     const measure = () => {
@@ -161,7 +153,6 @@ export function ScrollWorldExperience({
         Skip to content
       </a>
       <div id="world-vignette" aria-hidden="true" />
-      <div id="world-grain" aria-hidden="true" />
 
       {motionPreference === false ? (
         <ScrollWorldCanvas

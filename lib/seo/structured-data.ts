@@ -4,7 +4,10 @@ import { siteDescription, siteName, siteUrl } from "@/lib/seo/metadata";
 
 const currentRole = experienceEntries.find((entry) => !entry.endDate);
 
-/** Schema.org Person, built from the CV data so the two can't drift apart. */
+/**
+ * Schema.org Person. Name, role and employer come from the CV data;
+ * `knowsAbout` and `address` are written by hand.
+ */
 const personStructuredData = {
   "@context": "https://schema.org",
   "@type": "Person",
