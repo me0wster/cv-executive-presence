@@ -30,7 +30,7 @@ interface ScrollWorldExperienceProps {
 export function ScrollWorldExperience({
   currentMonth,
 }: ScrollWorldExperienceProps) {
-  const pageRef = useRef<HTMLDivElement>(null);
+  const progressRef = useRef<HTMLDivElement>(null);
   const worldProgressRef = useRef<
     ((progress: ScrollProgressState) => void) | null
   >(null);
@@ -88,7 +88,8 @@ export function ScrollWorldExperience({
       const doc = document.documentElement;
       const max = Math.max(1, doc.scrollHeight - window.innerHeight);
       const progress = Math.min(1, Math.max(0, window.scrollY / max));
-      pageRef.current?.style.setProperty("--world-progress", String(progress));
+      // On the bar itself: a variable on the page would restyle all of it.
+      if (progressRef.current) progressRef.current.style.transform = `scaleX(${progress})`;
 
       let index = 0;
       if (window.scrollY >= max - 2) {
@@ -136,7 +137,6 @@ export function ScrollWorldExperience({
 
   return (
     <div
-      ref={pageRef}
       data-city-view={cityView || undefined}
       className="scroll-world-root relative min-h-screen"
     >
@@ -155,6 +155,7 @@ export function ScrollWorldExperience({
 
       <div className="world-page relative z-10">
         <WorldNav
+          progressRef={progressRef}
           activeChapter={activeChapter}
           onNavigate={navigateToChapter}
           cityView={cityView}

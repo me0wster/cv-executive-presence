@@ -140,7 +140,7 @@
 }
 
 #scroll-world-canvas[data-ready] {
-  opacity: 0.9;
+  opacity: 1;
 }
 
 /*
@@ -177,12 +177,12 @@
   /* clip, not hidden: hidden would stop position: sticky working inside. */
   overflow: clip;
   border-radius: 16px;
-  /* Opaque enough to read over the full-strength city behind. */
+  /* Opaque enough to read over the city behind, black towers included. */
   background: linear-gradient(
     155deg,
     color-mix(in srgb, var(--world-surface) 94%, transparent) 0%,
-    color-mix(in srgb, var(--world-ink) 90%, transparent) 52%,
-    color-mix(in srgb, var(--world-ink) 88%, transparent) 100%
+    color-mix(in srgb, var(--world-ink) 93%, transparent) 52%,
+    color-mix(in srgb, var(--world-ink) 93%, transparent) 100%
   );
   backdrop-filter: blur(24px) saturate(1.05);
   border: 1px solid rgba(255, 255, 255, 0.5);
@@ -288,6 +288,10 @@
 }
 
 .world-nav {
+  /* Enough to read over the blue sky. */
+  background: color-mix(in srgb, var(--world-ink) 82%, transparent);
+  backdrop-filter: blur(14px) saturate(1.05);
+  -webkit-backdrop-filter: blur(14px) saturate(1.05);
   transition:
     background 0.5s linear,
     backdrop-filter 0.5s linear;
@@ -328,7 +332,7 @@
 .world-scrim {
   border: 1px solid rgba(255, 255, 255, 0.45);
   border-radius: 14px;
-  background: color-mix(in srgb, var(--world-ink) 90%, transparent);
+  background: color-mix(in srgb, var(--world-ink) 93%, transparent);
   backdrop-filter: blur(16px) saturate(1.05);
   box-shadow: 0 12px 32px -18px color-mix(in srgb, var(--world-bone) 30%, transparent);
 }
@@ -477,7 +481,7 @@
   height: 2px;
   background: var(--world-gradient);
   transform-origin: left center;
-  transform: scaleX(var(--world-progress, 0));
+  transform: scaleX(0);
   opacity: 0.85;
   pointer-events: none;
 }
@@ -586,4 +590,32 @@
     background 0.4s ease,
     border-color 0.4s ease,
     box-shadow 0.4s ease;
+}
+
+/*
+ * Phones: blurring what is behind a panel means blurring the moving city again
+ * on every frame, which they can't afford. The panels are nearly opaque
+ * instead, and the header fully, as text scrolls under it.
+ */
+@media (max-width: 767px) {
+  .world-content-surface,
+  .world-scrim,
+  .world-nav,
+  .world-nav-stuck {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .world-nav,
+  .world-nav-stuck {
+    background: var(--world-ink);
+  }
+
+  .world-content-surface:not(.world-content-surface--bold) {
+    background: linear-gradient(
+      155deg,
+      color-mix(in srgb, var(--world-surface) 98%, transparent) 0%,
+      color-mix(in srgb, var(--world-ink) 97%, transparent) 52%
+    );
+  }
 }

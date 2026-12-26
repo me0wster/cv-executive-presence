@@ -45,7 +45,7 @@ export function createWaterMaterial(color: string, uniforms: WorldUniforms) {
           // Broad patches of ruffled and calm water, stretched along the rivers.
           float waterWind = 0.6 * waterNoise(waterPos * vec2(0.085, 0.035)).x
             + 0.4 * waterNoise(waterPos * vec2(0.31, 0.12) + 40.0).x;
-          diffuseColor.rgb *= 0.82 + 0.36 * waterWind;`
+          diffuseColor.rgb *= 0.72 + 0.56 * waterWind;`
         )
         .replace(
           "#include <normal_fragment_maps>",

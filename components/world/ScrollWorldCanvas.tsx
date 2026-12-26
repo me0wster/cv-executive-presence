@@ -78,7 +78,7 @@ export function ScrollWorldCanvas({
       ref={canvasRef}
       id="scroll-world-canvas"
       aria-hidden="true"
-      className="fixed inset-0 z-0 block h-full w-full"
+      className="fixed inset-x-0 top-0 z-0 block h-lvh w-full"
     />
   );
 }

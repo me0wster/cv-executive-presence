@@ -23,7 +23,6 @@ export function createWorldRuntime(
   options: CreateWorldRuntimeOptions
 ): WorldRuntimeHandles {
   let running = true;
-  let clock = 0;
   let lastTime = 0;
   let pointerX = 0;
   let pointerY = 0;
@@ -41,16 +40,17 @@ export function createWorldRuntime(
 
   const renderer = new THREE.WebGLRenderer({
     canvas: options.canvas,
+    antialias: true,
     // Keeps parks off the water (see city.ts).
     stencil: true,
   });
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = 1.22;
   renderer.shadowMap.enabled = shadowsEnabled;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(worldChapters[0].camera.fov, 1, 0.35, 620);
   const world = buildExecutivePresenceWorld(scene, {
-    particleScale: quality.particles,
     colors: options.colors,
     isMobile: isMobile(),
     renderer,
@@ -69,6 +69,7 @@ export function createWorldRuntime(
   /** Times a raise had to be taken back. */
   let perfSwings = 0;
   let drawnFrames = 0;
+  let appliedSize = "";
   /** The display's own frame interval, as far as it has been seen. */
   let shortestFrame = Infinity;
   let frame = 0;
@@ -102,54 +103,37 @@ export function createWorldRuntime(
   document.addEventListener("visibilitychange", onVisibilityChange);
 
   function applySize() {
-    const width = window.innerWidth;
-    const height = window.innerHeight;
+    // The canvas keeps its height while a phone's address bar comes and goes
+    // (100lvh); window.innerHeight does not.
+    const width = options.canvas.clientWidth;
+    const height = options.canvas.clientHeight;
+    if (!width || !height) return false;
     const dpr = Math.min(window.devicePixelRatio || 1, quality.dpr) * perfScale;
+    const size = `${width}x${height}@${dpr}`;
+    if (size === appliedSize) return false;
+    appliedSize = size;
     renderer.setPixelRatio(dpr);
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
+    return true;
   }
 
   // Resizing clears the canvas, so an idle scene has to be drawn again.
   function resize() {
-    applySize();
-    wake();
+    if (applySize()) wake();
   }
 
   function applyWorldState() {
     const state = interpolateWorldState(worldChapters, progress.smooth);
     world.setHaze(state.fog);
     world.setWindowGlow(state.windows);
-    // A strong low sun against a cool, softer sky fill: golden-hour contrast.
-    world.keyLight.intensity = 1.8 * state.key;
-    world.fillLight.intensity = 0.28 + state.practicals * 0.2;
-    // Kept faint: a hint of dust in the low sun, not snow.
-    world.particles.material.opacity = 0.05 + state.particles * 0.12;
-    world.wisps.material.opacity = 0.03 + state.particles * 0.08;
+    // A strong sun against a cool, much softer sky: crisp afternoon contrast.
+    world.keyLight.intensity = 2.6 * state.key;
+    world.fillLight.intensity = 0.35;
   }
 
-  function updateWisps(dt: number) {
-    const positions = world.wisps.geometry.getAttribute(
-      "position"
-    ) as THREE.BufferAttribute;
-    for (let i = 0; i < positions.count; i += 1) {
-      positions.setX(
-        i,
-        positions.getX(i) +
-          Math.sin(clock * 0.6 + i) * dt * 0.08 +
-          targetPointerX * dt * 0.04
-      );
-      positions.setY(
-        i,
-        positions.getY(i) + Math.cos(clock * 0.4 + i * 0.7) * dt * 0.03
-      );
-    }
-    positions.needsUpdate = true;
-  }
-
-  function renderFrame(dt: number) {
-    clock += dt;
+  function renderFrame() {
     drawnSmooth = progress.smooth;
     drawnFrames += 1;
     cameraRig.apply(progress.smooth, {
@@ -157,13 +141,12 @@ export function createWorldRuntime(
       y: targetPointerY,
     });
     applyWorldState();
+    world.setDetail(camera.position, perfScale);
     if (riseStart) {
       const elapsed = (performance.now() - riseStart) / RISE_MS;
       world.setRise(elapsed, camera);
       if (elapsed >= 1) riseStart = 0;
     }
-    updateWisps(dt);
-    world.beforeRender(camera);
     renderer.render(scene, camera);
   }
 
@@ -184,14 +167,14 @@ export function createWorldRuntime(
     if (active) {
       // Before drawing: a change of resolution clears the canvas.
       adaptQuality(raw);
-      renderFrame(dt);
+      renderFrame();
       frame = requestAnimationFrame(tick);
     } else {
       frame = 0;
     }
   }
 
-  /** Trades resolution for frame rate, once the page has settled. */
+  /** Trades resolution (and, on phones, far detail) for frame rate, once the page has settled. */
   function adaptQuality(raw: number) {
     // The first frame after a pause has no interval to measure.
     if (!raw) return;
