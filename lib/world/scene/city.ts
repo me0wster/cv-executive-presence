@@ -3,6 +3,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import type { SceneColors } from "@/lib/theme/themes";
 import { buildBlock, createRoofMaterial, createWallQuad, GLASS_FLAG, GLOW } from "@/lib/world/scene/buildings";
 import { KINDS, METRES_PER_UNIT, type CityData, type Outline } from "@/lib/world/scene/city-data";
+import { createDetail, gradedSizes, shuffled } from "@/lib/world/scene/detail";
 import {
   applyWorldEffects,
   createShadowMaterial,
@@ -30,6 +31,12 @@ import { worldChapters } from "@/lib/world/chapters";
 
 /** Length of one block of instances along the island. */
 const BLOCK = 40;
+/** Shorter on phones, which draw less of the far ones (detail.ts). */
+const MOBILE_BLOCK = 20;
+/** Buildings are drawn before the ground, so what they hide is never shaded. */
+const BUILDINGS_FIRST = -3;
+/** On phones, trees beyond this are drawn with a plainer crown. */
+const PLAIN_TREES = 45;
 /** Heights of the flat ground layers, lowest first. */
 const LAYER = { land: 0.03, park: 0.042, street: 0.052, water: 0.062 };
 
@@ -103,6 +110,8 @@ export interface City {
   setColors: (colors: SceneColors) => void;
   /** 0 = windows dark, 1 = dusk. */
   setWindowGlow: (level: number) => void;
+  /** Phones only: leaves out what is too small to see from the camera. */
+  setDetail: (camera: THREE.Vector3, quality: number) => void;
   dispose: () => void;
 }
 
@@ -123,16 +132,18 @@ function insidePrism({ firstRing, firstPoint, x, z }: CityData["prisms"], i: num
  * A crown standing on its origin, so it grows from the ground: several clumps
  * close up, a single one further off.
  */
-function createCanopy(detailed: boolean) {
+function createCanopy(shape: "round" | "simple" | "plain") {
   const clump = (radius: number, x: number, y: number, z: number) => {
-    const sphere = new THREE.IcosahedronGeometry(radius, 0);
+    const sphere = shape === "plain" ? new THREE.OctahedronGeometry(radius, 0) : new THREE.IcosahedronGeometry(radius, 0);
     const at = sphere.getAttribute("position");
     const normal = sphere.getAttribute("normal");
     // Rounded shading, on few triangles.
     for (let i = 0; i < at.count; i += 1) normal.setXYZ(i, at.getX(i) / radius, at.getY(i) / radius, at.getZ(i) / radius);
     return sphere.rotateY(x * 40).translate(x, y, z);
   };
-  if (!detailed) return clump(0.15, 0, 0.14, 0);
+  if (shape === "simple") return clump(0.15, 0, 0.14, 0);
+  // Fewer sides hold less, so a little wider.
+  if (shape === "plain") return clump(0.18, 0, 0.14, 0);
   return mergeGeometries([
     clump(0.105, 0.01, 0.19, 0),
     clump(0.085, 0.085, 0.13, 0.03),
@@ -242,6 +253,8 @@ export async function buildCity({ data, colors, uniforms, isMobile, shadows }: C
     return item;
   };
   const flight = createFlightPath();
+  const detail = createDetail();
+  const block = isMobile ? MOBILE_BLOCK : BLOCK;
   const random = createRandom(1811); // 1811: the year the Manhattan grid was laid out
   const surface = (parameters: THREE.MeshStandardMaterialParameters, key = "surface", rise: RiseMode = "none") =>
     keep(applyWorldEffects(new THREE.MeshStandardMaterial(parameters), { uniforms, rise, key }));
@@ -262,12 +275,25 @@ export async function buildCity({ data, colors, uniforms, isMobile, shadows }: C
     const blocks = new Map<number, number[]>();
     for (let i = 0; i < z.length; i += 1) {
       if (!use(i)) continue;
-      const key = Math.floor(z[i] / BLOCK);
+      const key = Math.floor(z[i] / block);
       const list = blocks.get(key);
       if (list) list.push(i);
       else blocks.set(key, [i]);
     }
     return [...blocks.values()];
+  };
+  /** Thins an instanced mesh with distance. Its items must be largest first. */
+  const thin = (mesh: THREE.InstancedMesh, sizes: ArrayLike<number>, onShow?: (distance: number) => void) => {
+    if (!isMobile) return;
+    mesh.computeBoundingBox();
+    detail.add({
+      bounds: mesh.boundingBox!,
+      sizes,
+      show: (count, distance) => {
+        mesh.count = count;
+        onShow?.(distance);
+      },
+    });
   };
 
   /* ------------------------------ Buildings ------------------------------- */
@@ -307,8 +333,10 @@ export async function buildCity({ data, colors, uniforms, isMobile, shadows }: C
     const drawn = (i: number) =>
       prismTops[i] > prisms.bottom[i] + 0.02 &&
       (!isMobile || middles.size[i] > 0.16 || prismTops[i] > 1 || flight.distance(middles.x[i], middles.z[i]) < 13);
+    const size = (i: number) => Math.max(prismTops[i], Math.sqrt(middles.size[i]) * 0.35);
     for (const items of byBlock(middles.z, drawn)) {
-      const { walls, roofs } = buildBlock(prisms, items, prismTops, LAYER.land, quad, (i) => {
+      if (isMobile) items.sort((a, b) => size(b) - size(a));
+      const { walls, roofs, show } = buildBlock(prisms, items, prismTops, LAYER.land, quad, (i) => {
         const kind = KINDS[prisms.kind[i]];
         const seed = prisms.seed[i] / 255;
         const shade = 0.86 + ((seed * 7.7) % 1) * 0.26; // neighbours of the same material differ a little
@@ -325,8 +353,10 @@ export async function buildCity({ data, colors, uniforms, isMobile, shadows }: C
         mesh.castShadow = shadows;
         mesh.receiveShadow = shadows;
         if (geometry === walls) mesh.customDepthMaterial = shadowOfWalls;
+        mesh.renderOrder = BUILDINGS_FIRST;
         group.add(mesh);
       }
+      if (isMobile) detail.add({ bounds: walls.boundingBox!, sizes: items.map(size), show });
       await nextTask();
     }
   }
@@ -347,9 +377,11 @@ export async function buildCity({ data, colors, uniforms, isMobile, shadows }: C
       tops[i] > 0.9 ||
       (!boxes.shore[i] && flight.distance(boxes.x[i], boxes.z[i]) < 14));
 
+  const boxSize = (i: number) => Math.max(tops[i], Math.sqrt(boxes.w[i] * boxes.d[i]) * 0.35);
   const cityBlocks: Array<{ mesh: THREE.InstancedMesh; items: number[]; shade: Float32Array }> = [];
   for (const shore of [0, 1]) {
     for (const items of byBlock(boxes.z, (i) => boxes.shore[i] === shore && drawn(i))) {
+      if (isMobile) items.sort((a, b) => boxSize(b) - boxSize(a));
       // Shares the box itself; only the per-building data differs.
       const geometry = new THREE.BufferGeometry();
       geometry.setIndex(unitBox.index);
@@ -377,6 +409,8 @@ export async function buildCity({ data, colors, uniforms, isMobile, shadows }: C
       mesh.castShadow = shadows && !shore;
       mesh.receiveShadow = shadows;
       mesh.customDepthMaterial = shadowOfBoxes;
+      mesh.renderOrder = BUILDINGS_FIRST;
+      thin(mesh, items.map(boxSize));
       group.add(mesh);
       keep(geometry);
       keep(mesh);
@@ -534,15 +568,23 @@ export async function buildCity({ data, colors, uniforms, isMobile, shadows }: C
       }
     }
     for (const [geometry, items, colour] of [[tank, tanks, WATER_TANK], [unitBox, units, ROOFTOP_UNIT]] as const) {
-      const mesh = keep(new THREE.InstancedMesh(geometry, rooftopMat, items.length));
-      items.forEach((item, n) => {
-        mesh.setMatrixAt(n, compose(item.x, item.y, item.z, item.turn, item.sx, item.sy, item.sz));
-        mesh.setColorAt(n, tint.set(colour).multiplyScalar(0.65 + random() * 0.5));
-      });
-      mesh.castShadow = shadows;
-      mesh.receiveShadow = shadows;
-      mesh.frustumCulled = false;
-      group.add(mesh);
+      // How big each looks; tanks stand out more than their size.
+      const size = (item: Item) => (geometry === tank ? item.sx * 0.25 : item.sx);
+      const all = byBlock(items.map((item) => item.z), () => true);
+      for (const indices of all) {
+        const placed = indices.map((i) => items[i]);
+        if (isMobile) placed.sort((a, b) => size(b) - size(a));
+        const mesh = keep(new THREE.InstancedMesh(geometry, rooftopMat, placed.length));
+        placed.forEach((item, n) => {
+          mesh.setMatrixAt(n, compose(item.x, item.y, item.z, item.turn, item.sx, item.sy, item.sz));
+          mesh.setColorAt(n, tint.set(colour).multiplyScalar(0.65 + random() * 0.5));
+        });
+        mesh.castShadow = shadows;
+        mesh.receiveShadow = shadows;
+        mesh.computeBoundingSphere();
+        thin(mesh, placed.map(size));
+        group.add(mesh);
+      }
     }
   }
   await nextTask();
@@ -566,11 +608,16 @@ export async function buildCity({ data, colors, uniforms, isMobile, shadows }: C
     const cars = placeCars(data, LAYER.street, (x, z) => flight.distance(x, z) < reach);
     const byLength = new Map<number, Placement[]>();
     for (const car of cars) {
-      const key = Math.floor(car.matrix.elements[14] / BLOCK);
-      byLength.set(key, [...(byLength.get(key) ?? []), car]);
+      const key = Math.floor(car.matrix.elements[14] / block);
+      const list = byLength.get(key);
+      if (list) list.push(car);
+      else byLength.set(key, [car]);
     }
     const car = createCar();
-    for (const placements of byLength.values()) add(car, paint, placements);
+    for (const placements of byLength.values()) {
+      if (isMobile) thin(add(car, paint, shuffled(placements)), gradedSizes(placements.length, 0.25));
+      else add(car, paint, placements);
+    }
     const boats = placeBoats(0.01);
     add(createBoat(), paint, boats);
     const foam = keep(
@@ -606,10 +653,14 @@ export async function buildCity({ data, colors, uniforms, isMobile, shadows }: C
   const treeBlocks: Array<{ mesh: THREE.InstancedMesh; looks: Array<[hue: number, mix: number, shade: number]> }> = [];
   {
     // Rounder crowns near the flight path, simple ones beyond.
-    const [round, simple] = [keep(createCanopy(true)), keep(createCanopy(false))];
+    const [round, simple, plain] = [keep(createCanopy("round")), keep(createCanopy("simple")), keep(createCanopy("plain"))];
     const { x, z, inPark } = data.trees;
     const planted = (i: number) => !isMobile || i % 3 === 0;
-    for (const items of byBlock(z, planted)) {
+    for (const inBlock of byBlock(z, planted)) {
+      // Phones: the parks first, as they are what is seen from afar.
+      const park = shuffled(inBlock.filter((i) => inPark[i]));
+      const street = shuffled(inBlock.filter((i) => !inPark[i]));
+      const items = isMobile ? [...park, ...street] : inBlock;
       const isClose = (i: number) => !isMobile && flight.distance(x[i], z[i]) < 18;
       for (const [canopy, trees] of [[round, items.filter(isClose)], [simple, items.filter((i) => !isClose(i))]] as const) {
         if (trees.length === 0) continue;
@@ -625,6 +676,9 @@ export async function buildCity({ data, colors, uniforms, isMobile, shadows }: C
         mesh.computeBoundingSphere();
         mesh.castShadow = shadows;
         mesh.receiveShadow = shadows;
+        thin(mesh, [...gradedSizes(park.length, 1.2), ...gradedSizes(street.length, 0.35)], (distance) => {
+          mesh.geometry = distance > PLAIN_TREES ? plain : simple;
+        });
         group.add(mesh);
         treeBlocks.push({ mesh, looks });
       }
@@ -673,6 +727,7 @@ export async function buildCity({ data, colors, uniforms, isMobile, shadows }: C
     setWindowGlow(level) {
       windows.uCityGlow.value = level;
     },
+    setDetail: detail.update,
     dispose() {
       disposables.forEach((item) => item.dispose());
     },

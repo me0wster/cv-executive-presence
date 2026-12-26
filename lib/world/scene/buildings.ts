@@ -23,6 +23,8 @@ export interface BuildingLook {
 export interface BuildingBlock {
   walls: THREE.InstancedBufferGeometry;
   roofs: THREE.BufferGeometry;
+  /** Draws only the first few of the buildings. */
+  show: (count: number) => void;
 }
 
 /** The quad every wall is an instance of. */
@@ -61,6 +63,9 @@ export function buildBlock(
   const centres = new Float32Array(pointCount * 2);
   const roofLooks = new Uint8Array(pointCount * 4);
   const triangles: number[] = [];
+  /** Where each building's walls and roof end. */
+  const wallEnds = [0];
+  const roofEnds = [0];
   const bounds = new THREE.Box3();
   const corner = new THREE.Vector3();
   let w = 0;
@@ -101,6 +106,8 @@ export function buildBlock(
       rings.push(ring);
     }
     for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(rings[0], rings.slice(1))) triangles.push(base + a, base + b, base + c);
+    wallEnds.push(w);
+    roofEnds.push(triangles.length);
   }
 
   const walls = new THREE.InstancedBufferGeometry();
@@ -121,7 +128,14 @@ export function buildBlock(
 
   walls.boundingBox = roofs.boundingBox = bounds;
   walls.boundingSphere = roofs.boundingSphere = bounds.getBoundingSphere(new THREE.Sphere());
-  return { walls, roofs };
+  return {
+    walls,
+    roofs,
+    show(count) {
+      walls.instanceCount = wallEnds[count];
+      roofs.setDrawRange(0, roofEnds[count]);
+    },
+  };
 }
 
 export function createRoofMaterial(uniforms: WorldUniforms) {

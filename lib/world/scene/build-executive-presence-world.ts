@@ -56,7 +56,7 @@ export function buildExecutivePresenceWorld(
   let disposed = false;
   const cityData = loadCityData();
   cityData.catch(() => {}); // handled in prepare()
-  const aerial = loadAerial(isMobile, Math.min(8, renderer.capabilities.getMaxAnisotropy())).then(
+  const aerial = loadAerial(isMobile, Math.min(isMobile ? 4 : 8, renderer.capabilities.getMaxAnisotropy())).then(
     ({ near, far }) => {
       if (disposed) {
         near.dispose();
@@ -149,6 +149,9 @@ export function buildExecutivePresenceWorld(
     },
     setWindowGlow(level) {
       city?.setWindowGlow(level);
+    },
+    setDetail(camera, quality) {
+      city?.setDetail(camera, quality);
     },
     setRise(progress, camera) {
       // Slow where the buildings are close and large, then sweeping away.

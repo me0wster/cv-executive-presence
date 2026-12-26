@@ -13,10 +13,10 @@ const skyVertexShader = /* glsl */ `
   varying vec3 vDirection;
   void main() {
     vDirection = position;
-    // Rotation only: the dome stays centred on the camera. z = 0 keeps it
-    // inside the clip range; it is drawn first and without depth.
+    // Rotation only: the dome stays centred on the camera, just inside the far
+    // plane. It is drawn after the city, so clouds behind towers cost nothing.
     vec4 clip = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0);
-    gl_Position = vec4(clip.xy, 0.0, clip.w);
+    gl_Position = vec4(clip.xy, clip.w * 0.999999, clip.w);
   }
 `;
 
@@ -94,7 +94,6 @@ function createSkyMaterial(colors: SceneColors, hasGround = false) {
       uHasGround: { value: hasGround ? 1 : 0 },
     },
     side: THREE.BackSide,
-    depthTest: false,
     depthWrite: false,
     vertexShader: skyVertexShader,
     fragmentShader: skyFragmentShader,
@@ -110,7 +109,7 @@ export function createSky(colors: SceneColors, renderer: THREE.WebGLRenderer) {
   const material = createSkyMaterial(colors);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
-  mesh.renderOrder = -1000;
+  mesh.renderOrder = 1;
 
   // A second copy of the sky, alone in its own scene, for baking.
   const bakeMaterial = createSkyMaterial(colors, true);

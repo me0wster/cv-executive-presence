@@ -69,6 +69,7 @@ export function createWorldRuntime(
   /** Times a raise had to be taken back. */
   let perfSwings = 0;
   let drawnFrames = 0;
+  let appliedSize = "";
   /** The display's own frame interval, as far as it has been seen. */
   let shortestFrame = Infinity;
   let frame = 0;
@@ -102,19 +103,25 @@ export function createWorldRuntime(
   document.addEventListener("visibilitychange", onVisibilityChange);
 
   function applySize() {
-    const width = window.innerWidth;
-    const height = window.innerHeight;
+    // The canvas keeps its height while a phone's address bar comes and goes
+    // (100lvh); window.innerHeight does not.
+    const width = options.canvas.clientWidth;
+    const height = options.canvas.clientHeight;
+    if (!width || !height) return false;
     const dpr = Math.min(window.devicePixelRatio || 1, quality.dpr) * perfScale;
+    const size = `${width}x${height}@${dpr}`;
+    if (size === appliedSize) return false;
+    appliedSize = size;
     renderer.setPixelRatio(dpr);
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
+    return true;
   }
 
   // Resizing clears the canvas, so an idle scene has to be drawn again.
   function resize() {
-    applySize();
-    wake();
+    if (applySize()) wake();
   }
 
   function applyWorldState() {
@@ -134,6 +141,7 @@ export function createWorldRuntime(
       y: targetPointerY,
     });
     applyWorldState();
+    world.setDetail(camera.position, perfScale);
     if (riseStart) {
       const elapsed = (performance.now() - riseStart) / RISE_MS;
       world.setRise(elapsed, camera);
@@ -166,7 +174,7 @@ export function createWorldRuntime(
     }
   }
 
-  /** Trades resolution for frame rate, once the page has settled. */
+  /** Trades resolution (and, on phones, far detail) for frame rate, once the page has settled. */
   function adaptQuality(raw: number) {
     // The first frame after a pause has no interval to measure.
     if (!raw) return;

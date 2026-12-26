@@ -16,16 +16,17 @@ interface CameraRig {
   apply: (progress: number, pointer?: { x: number; y: number }) => void;
 }
 
-function aspectFix(): number {
-  return clamp((1.62 - window.innerWidth / window.innerHeight) / 1.05, 0, 1);
+function aspectFix(aspect: number): number {
+  return clamp((1.62 - aspect) / 1.05, 0, 1);
 }
 
 function fitAspect(
   position: THREE.Vector3,
   target: THREE.Vector3,
-  fov: number
+  fov: number,
+  aspect: number
 ): number {
-  const narrowFactor = aspectFix();
+  const narrowFactor = aspectFix(aspect);
   if (narrowFactor <= 0) return fov;
   _direction.subVectors(position, target).normalize();
   position.addScaledVector(_direction, narrowFactor * 8.2);
@@ -68,7 +69,7 @@ export function createCameraRig(options: CameraRigOptions): CameraRig {
       const index = Math.min(Math.floor(progress), last - 1);
       const local = progress - index;
       let fov = lerp(shots[index].fov, shots[index + 1].fov, local);
-      fov = fitAspect(_position, _target, fov);
+      fov = fitAspect(_position, _target, fov, camera.aspect);
 
       const parallax = 1 - Math.min(progress / 1.6, 1) * 0.55;
       _position.x += pointer.x * 0.62 * parallax;

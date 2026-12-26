@@ -14,9 +14,12 @@ import {
   useRef,
   useState,
   type MouseEvent,
+  type RefObject,
 } from "react";
 
 interface WorldNavProps {
+  /** The reading progress bar, scaled as the page scrolls. */
+  progressRef: RefObject<HTMLDivElement | null>;
   activeChapter: number;
   onNavigate: (id: string) => void;
   /** True while the panels are hidden to show the city. */
@@ -26,6 +29,7 @@ interface WorldNavProps {
 }
 
 export function WorldNav({
+  progressRef,
   activeChapter,
   onNavigate,
   cityView,
@@ -241,7 +245,7 @@ export function WorldNav({
         </nav>
       </div>
 
-      <div className="world-progress" aria-hidden="true" />
+      <div ref={progressRef} className="world-progress" aria-hidden="true" />
     </header>
   );
 }
