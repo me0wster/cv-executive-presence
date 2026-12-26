@@ -8,7 +8,7 @@ import { createScrollConductor } from "@/lib/world/scroll-conductor";
 import { worldChapters } from "@/lib/world/chapters";
 import type { ScrollProgressState } from "@/lib/world/types";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 const ScrollWorldCanvas = dynamic(
@@ -55,21 +55,15 @@ export function ScrollWorldExperience({
     return () => media.removeEventListener("change", update);
   }, []);
 
-  useEffect(() => {
-    const root = document.documentElement;
-    root.classList.add("scroll-world-active");
-    return () => root.classList.remove("scroll-world-active");
-  }, []);
-
   // Drives the 3D world (camera + lighting) from scroll position.
   useEffect(() => {
+    if (reducedMotion) return;
     const sections = Array.from(
       document.querySelectorAll<HTMLElement>("[data-cam]"),
     );
 
     const conductor = createScrollConductor({
       sections,
-      reducedMotion,
       onUpdate: (state) => {
         latestProgressRef.current = state;
         worldProgressRef.current?.(state);
@@ -121,27 +115,24 @@ export function ScrollWorldExperience({
     };
   }, []);
 
-  const navigateToChapter = useCallback(
-    (id: string) => {
-      // Bring the panels back first: a hidden section cannot take focus.
-      flushSync(() => setCityView(false));
-      const behavior: ScrollBehavior = reducedMotion ? "auto" : "smooth";
-      const section = document.getElementById(id);
+  const navigateToChapter = (id: string) => {
+    // Bring the panels back first: a hidden section cannot take focus.
+    flushSync(() => setCityView(false));
+    const behavior: ScrollBehavior = reducedMotion ? "auto" : "smooth";
+    const section = document.getElementById(id);
 
-      if (id === worldChapters[0].id) {
-        window.scrollTo({ top: 0, behavior });
-        history.replaceState(null, "", window.location.pathname + window.location.search);
-      } else {
-        section?.scrollIntoView({ behavior, block: "start" });
-        history.replaceState(null, "", `#${id}`);
-      }
+    if (id === worldChapters[0].id) {
+      window.scrollTo({ top: 0, behavior });
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+    } else {
+      section?.scrollIntoView({ behavior, block: "start" });
+      history.replaceState(null, "", `#${id}`);
+    }
 
-      // Move focus to the section for keyboard and screen-reader users without
-      // causing a second scroll jump.
-      section?.focus({ preventScroll: true });
-    },
-    [reducedMotion],
-  );
+    // Move focus to the section for keyboard and screen-reader users without
+    // causing a second scroll jump.
+    section?.focus({ preventScroll: true });
+  };
 
   return (
     <div
@@ -149,7 +140,7 @@ export function ScrollWorldExperience({
       data-city-view={cityView || undefined}
       className="scroll-world-root relative min-h-screen"
     >
-      <a href="#main" className="world-skip-link">
+      <a href="#main" className="world-skip-link world-focus">
         Skip to content
       </a>
       <div id="world-vignette" aria-hidden="true" />

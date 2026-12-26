@@ -90,32 +90,24 @@ function createSkyMaterial(colors: SceneColors) {
   });
 }
 
-function setSkyColors(material: THREE.ShaderMaterial, colors: SceneColors) {
-  material.uniforms.uHorizon.value.set(colors.background);
-  material.uniforms.uZenith.value.set(colors.zenith);
-  material.uniforms.uSun.value.set(colors.sun);
-}
-
 /**
  * The sky dome, plus an environment map baked from the same sky so glass,
  * water and every other surface reflect and are lit by it.
  */
-export function createSky(colors: SceneColors, renderer?: THREE.WebGLRenderer) {
+export function createSky(colors: SceneColors, renderer: THREE.WebGLRenderer) {
   const geometry = new THREE.SphereGeometry(1, 48, 24);
   const material = createSkyMaterial(colors);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
   mesh.renderOrder = -1000;
 
-  // A second copy of the sky, alone in its own scene, for baking.
-  const bakeMaterial = createSkyMaterial(colors);
+  // The same sky, alone in its own scene, for baking.
   const bakeScene = new THREE.Scene();
-  bakeScene.add(new THREE.Mesh(geometry, bakeMaterial));
-  const pmrem = renderer ? new THREE.PMREMGenerator(renderer) : null;
+  bakeScene.add(new THREE.Mesh(geometry, material));
+  const pmrem = new THREE.PMREMGenerator(renderer);
   let environment: THREE.WebGLRenderTarget | null = null;
 
   function bake() {
-    if (!pmrem) return null;
     environment?.dispose();
     environment = pmrem.fromScene(bakeScene, 0.02);
     return environment.texture;
@@ -128,7 +120,6 @@ export function createSky(colors: SceneColors, renderer?: THREE.WebGLRenderer) {
      * not stall the page.
      */
     async precompile() {
-      if (!renderer) return;
       // The bake draws into a render target, which needs a different variant of
       // the shader from drawing to the screen, so compile with one bound.
       const target = new THREE.WebGLRenderTarget(1, 1);
@@ -138,18 +129,18 @@ export function createSky(colors: SceneColors, renderer?: THREE.WebGLRenderer) {
       await compiled;
       target.dispose();
     },
-    /** Re-bakes and returns the environment map (null without a renderer). */
+    /** Re-bakes and returns the environment map. */
     bake,
     setColors(next: SceneColors) {
-      setSkyColors(material, next);
-      setSkyColors(bakeMaterial, next);
+      material.uniforms.uHorizon.value.set(next.background);
+      material.uniforms.uZenith.value.set(next.zenith);
+      material.uniforms.uSun.value.set(next.sun);
     },
     dispose() {
       geometry.dispose();
       material.dispose();
-      bakeMaterial.dispose();
       environment?.dispose();
-      pmrem?.dispose();
+      pmrem.dispose();
     },
   };
 }

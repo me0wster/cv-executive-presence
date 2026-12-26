@@ -13,18 +13,10 @@ export function createWaterMaterial(color: string, uniforms: WorldUniforms) {
     uniforms,
     key: "water",
     extend(shader) {
-      shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", "#include <common>\nvarying vec3 vWaterPos;")
-        .replace(
-          "#include <project_vertex>",
-          `#include <project_vertex>
-          vWaterPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`
-        );
       shader.fragmentShader = shader.fragmentShader
         .replace(
           "#include <common>",
           `#include <common>
-          varying vec3 vWaterPos;
           float waterHash(vec2 p) {
             p = fract(p * vec2(0.1031, 0.1137));
             p += dot(p, p.yx + 33.33);
@@ -48,16 +40,18 @@ export function createWaterMaterial(color: string, uniforms: WorldUniforms) {
         .replace(
           "#include <color_fragment>",
           `#include <color_fragment>
+          // World position: the haze (effects.ts) passes it relative to the camera.
+          vec2 waterPos = (vHaze + cameraPosition).xz;
           // Broad patches of ruffled and calm water, stretched along the rivers.
-          float waterWind = 0.6 * waterNoise(vWaterPos.xz * vec2(0.085, 0.035)).x
-            + 0.4 * waterNoise(vWaterPos.xz * vec2(0.31, 0.12) + 40.0).x;
+          float waterWind = 0.6 * waterNoise(waterPos * vec2(0.085, 0.035)).x
+            + 0.4 * waterNoise(waterPos * vec2(0.31, 0.12) + 40.0).x;
           diffuseColor.rgb *= 0.82 + 0.36 * waterWind;`
         )
         .replace(
           "#include <normal_fragment_maps>",
           `#include <normal_fragment_maps>
           {
-            vec2 p = vWaterPos.xz;
+            vec2 p = waterPos;
             float px = length(fwidth(p));
             vec2 slope = waterNoise(p * vec2(1.9, 1.1)).yz * 0.022 * (1.0 - smoothstep(0.25, 0.8, px * 1.9));
             slope += waterNoise(p.yx * vec2(4.3, 5.9) + 11.0).zy * 0.026 * (1.0 - smoothstep(0.2, 0.7, px * 5.0));

@@ -17,6 +17,13 @@ const MAP_CREDITS = [
   { label: "© OpenStreetMap contributors", href: "https://www.openstreetmap.org/copyright" },
 ];
 
+/** The ways to get in touch, listed in the contact panel and here. */
+export const contactLinks = [
+  { label: "Email", href: `mailto:${personInfo.email}`, value: personInfo.email, Icon: MailIcon },
+  { label: "LinkedIn", href: personInfo.linkedIn, value: "Connect on LinkedIn", Icon: LinkedInIcon },
+  { label: "GitHub", href: personInfo.github, value: "View on GitHub", Icon: GitHubIcon },
+];
+
 /** Also shown on its own while the panels, footer included, are hidden. */
 export function MapCredits() {
   return (
@@ -42,11 +49,6 @@ export function MapCredits() {
 
 export function WorldFooter({ year, onNavigate }: WorldFooterProps) {
   const name = `${personInfo.firstName} ${personInfo.lastName}`;
-  const socials = [
-    { label: "Email", href: `mailto:${personInfo.email}`, Icon: MailIcon },
-    { label: "LinkedIn", href: personInfo.linkedIn, Icon: LinkedInIcon },
-    { label: "GitHub", href: personInfo.github, Icon: GitHubIcon },
-  ].filter((link): link is typeof link & { href: string } => Boolean(link.href));
 
   return (
     <footer className="world-footer relative z-10 px-4 pb-8 sm:px-6 lg:px-8">
@@ -62,7 +64,7 @@ export function WorldFooter({ year, onNavigate }: WorldFooterProps) {
         </div>
 
         <div className="flex items-center gap-2">
-          {socials.map(({ label, href, Icon }) => {
+          {contactLinks.map(({ label, href, Icon }) => {
             const external = !href.startsWith("mailto");
             return (
               <a

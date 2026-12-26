@@ -15,8 +15,8 @@ const personStructuredData = {
   jobTitle: personInfo.title,
   description: siteDescription,
   url: siteUrl,
-  image: personInfo.photo ? `${siteUrl}${personInfo.photo.src}` : undefined,
-  sameAs: [personInfo.linkedIn, personInfo.github].filter(Boolean),
+  image: `${siteUrl}${personInfo.photo.src}`,
+  sameAs: [personInfo.linkedIn, personInfo.github],
   worksFor: currentRole
     ? { "@type": "Organization", name: currentRole.company }
     : undefined,

@@ -5,16 +5,14 @@ import {
   AwardIcon,
   CheckIcon,
   CopyIcon,
-  GitHubIcon,
-  LinkedInIcon,
-  MailIcon,
 } from "@/components/world/ui/icons";
+import { contactLinks } from "@/components/world/WorldFooter";
 import { WorldContentSurface } from "@/components/world/ui/WorldContentSurface";
 import { experienceEntries } from "@/lib/data/experience";
 import { aboutContent, personInfo } from "@/lib/data/person";
-import { getFeaturedProjects } from "@/lib/data/projects";
+import { projectEntries } from "@/lib/data/projects";
 import { skillCategories } from "@/lib/data/skills";
-import type { ExperienceEntry, Skill } from "@/lib/types";
+import type { ExperienceEntry, SkillProficiency } from "@/lib/types";
 import { cn, isPlainClick } from "@/lib/utils";
 import { worldChapters } from "@/lib/world/chapters";
 import Image from "next/image";
@@ -90,7 +88,7 @@ function emphasiseMetrics(text: string): ReactNode {
   );
 }
 
-const proficiencyStyles: Record<NonNullable<Skill["proficiency"]>, string> = {
+const proficiencyStyles: Record<SkillProficiency, string> = {
   expert:
     "border-accent-cta/70 text-accent-cta font-semibold",
   proficient: "border-[var(--world-line)] bg-white/55 text-foreground font-medium",
@@ -98,30 +96,18 @@ const proficiencyStyles: Record<NonNullable<Skill["proficiency"]>, string> = {
     "border-dashed border-[var(--world-line)] text-muted-foreground",
 };
 
-const proficiencyLegend: {
-  key: NonNullable<Skill["proficiency"]>;
-  label: string;
-}[] = [
-  { key: "expert", label: "Expert" },
-  { key: "proficient", label: "Proficient" },
-  { key: "familiar", label: "Familiar" },
-];
-
 function SectionHeader({
   id,
-  eyebrow,
-  title,
   align = "left",
   className,
   children,
 }: {
   id: string;
-  eyebrow: string;
-  title: string;
   align?: "left" | "center";
   className?: string;
   children?: ReactNode;
 }) {
+  const { eyebrow, title } = chapterMeta(id).copy;
   return (
     <header
       className={cn(
@@ -144,6 +130,33 @@ function SectionHeader({
       </h2>
       {children}
     </header>
+  );
+}
+
+/** A chapter: its scroll target, and the panel holding its content. */
+function PanelSection({
+  id,
+  tone,
+  className = "p-6 sm:p-10 lg:p-12",
+  children,
+}: {
+  id: string;
+  tone?: "bold";
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      id={id}
+      data-cam
+      tabIndex={-1}
+      aria-labelledby={`${id}-title`}
+      className="world-sec section-container relative z-10"
+    >
+      <WorldContentSurface tone={tone} className={className}>
+        {children}
+      </WorldContentSurface>
+    </section>
   );
 }
 
@@ -199,17 +212,10 @@ export function WorldChapterSections({
   onNavigate,
 }: WorldChapterSectionsProps) {
   const hero = chapterMeta("hero");
-  const about = chapterMeta("about");
   const experience = chapterMeta("experience");
-  const skills = chapterMeta("skills");
   const projects = chapterMeta("projects");
   const contact = chapterMeta("contact");
-  const featuredProjects = getFeaturedProjects();
   const currentRole = experienceEntries.find((entry) => !entry.endDate);
-
-  const orderedSkillCategories = [...skillCategories].sort(
-    (a, b) => a.order - b.order,
-  );
 
   const [currentSkillIndex, setCurrentSkillIndex] = useState(0);
   const [isAnimating, setIsAnimating] = useState(false);
@@ -239,27 +245,6 @@ export function WorldChapterSections({
     event.preventDefault();
     onNavigate(id);
   };
-
-  const contactLinks = [
-    {
-      label: "Email",
-      href: `mailto:${personInfo.email}`,
-      value: personInfo.email,
-      Icon: MailIcon,
-    },
-    {
-      label: "LinkedIn",
-      href: personInfo.linkedIn,
-      value: "Connect on LinkedIn",
-      Icon: LinkedInIcon,
-    },
-    {
-      label: "GitHub",
-      href: personInfo.github,
-      value: "View on GitHub",
-      Icon: GitHubIcon,
-    },
-  ].filter((link): link is typeof link & { href: string } => Boolean(link.href));
 
   return (
     <>
@@ -340,32 +325,22 @@ export function WorldChapterSections({
             <figure className="order-1 flex justify-center lg:order-2 lg:justify-end">
               <div className="relative">
                 <div className="world-portrait relative h-72 w-56 overflow-hidden bg-muted sm:h-96 sm:w-80 lg:h-[480px] lg:w-96">
-                  {personInfo.photo ? (
-                    <>
-                      <Image
-                        src={personInfo.photo.src}
-                        alt={personInfo.photo.alt}
-                        fill
-                        className="object-cover"
-                        preload
-                      />
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 opacity-[0.14] mix-blend-multiply"
-                        style={{
-                          backgroundImage:
-                            "radial-gradient(circle, black 15%, transparent 35%)",
-                          backgroundSize: "4px 4px",
-                        }}
-                      />
-                    </>
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center bg-muted">
-                      <span className="font-serif text-6xl text-muted-foreground">
-                        {personInfo.monogram}
-                      </span>
-                    </div>
-                  )}
+                  <Image
+                    src={personInfo.photo.src}
+                    alt={personInfo.photo.alt}
+                    fill
+                    className="object-cover"
+                    preload
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 opacity-[0.14] mix-blend-multiply"
+                    style={{
+                      backgroundImage:
+                        "radial-gradient(circle, black 15%, transparent 35%)",
+                      backgroundSize: "4px 4px",
+                    }}
+                  />
                 </div>
                 <div
                   aria-hidden="true"
@@ -404,377 +379,307 @@ export function WorldChapterSections({
         </nav>
       </section>
 
-      <section
-        id="about"
-        data-cam
-        tabIndex={-1}
-        aria-labelledby="about-title"
-        className="world-sec section-container relative z-10"
-      >
-        <WorldContentSurface className="p-6 sm:p-10 lg:p-12">
-          <SectionHeader
-            id="about"
-            eyebrow={about.copy.eyebrow}
-            title={about.copy.title}
-            className="[&_h2]:max-w-[22ch] [&_h2]:text-[clamp(2rem,4.2vw,3.5rem)] [&_h2]:leading-[1.08]"
-          />
+      <PanelSection id="about">
+        <SectionHeader
+          id="about"
+          className="[&_h2]:max-w-[22ch] [&_h2]:text-[clamp(2rem,4.2vw,3.5rem)] [&_h2]:leading-[1.08]"
+        />
 
-          <div className="grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
-            <div className="space-y-8">
-              <p className="font-serif text-2xl leading-snug text-foreground sm:text-[1.75rem]">
-                {aboutContent.subheadline}
-              </p>
-
-              <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--world-line-soft)] bg-[var(--world-line-soft)]">
-                {aboutContent.highlights.map((item) => (
-                  <div key={item.label} className="bg-white/60 p-5">
-                    <dt className="sr-only">{item.label}</dt>
-                    <dd>
-                      <span className="block font-serif text-3xl text-accent-cta sm:text-4xl">
-                        {item.value}
-                      </span>
-                      {/* Already read out as the term above. */}
-                      <span aria-hidden="true" className="mt-2 block text-xs leading-snug text-[var(--world-bone-dim)]">
-                        {item.label}
-                      </span>
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-
-            <div className="world-measure space-y-6 text-[1.0625rem] leading-[1.75] text-foreground/90">
-              <p className="drop-cap">{aboutContent.paragraphs[0]}</p>
-              {aboutContent.paragraphs.slice(1).map((paragraph) => (
-                <p key={paragraph.slice(0, 24)}>{paragraph}</p>
-              ))}
-            </div>
-          </div>
-        </WorldContentSurface>
-      </section>
-
-      <section
-        id="experience"
-        data-cam
-        tabIndex={-1}
-        aria-labelledby="experience-title"
-        className="world-sec section-container relative z-10"
-      >
-        <WorldContentSurface className="p-6 sm:p-10 lg:p-12">
-          <SectionHeader
-            id="experience"
-            eyebrow={experience.copy.eyebrow}
-            title={experience.copy.title}
-          >
-            <p className="mt-4 max-w-[60ch] text-lg text-muted-foreground">
-              {experience.copy.body}
+        <div className="grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
+          <div className="space-y-8">
+            <p className="font-serif text-2xl leading-snug text-foreground sm:text-[1.75rem]">
+              {aboutContent.subheadline}
             </p>
-          </SectionHeader>
 
-          <ol className="space-y-12 sm:space-y-14">
-            {experienceEntries.map((entry) => {
-              const duration = formatDuration(entry, currentMonth);
-              const isCurrent = !entry.endDate;
-              return (
-                <li
-                  key={`${entry.company}-${entry.startDate}`}
-                  className="grid gap-5 border-t border-[var(--world-line)] pt-8 first:border-t-0 first:pt-0 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-12"
-                >
-                  <div className="lg:sticky lg:top-[calc(var(--world-nav-h)+1.5rem)] lg:self-start">
-                    <p className="text-lg font-medium text-accent-cta">
-                      {entry.company}
-                    </p>
-                    <p className="mt-1 text-sm tabular-nums text-[var(--world-bone-dim)]">
-                      {entry.startDate} – {entry.endDate ?? "Present"}
-                    </p>
-                    <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-[var(--world-muted)]">
-                      {duration ? <span>{duration}</span> : null}
-                      {duration && entry.location ? (
-                        <span aria-hidden="true">·</span>
-                      ) : null}
-                      {entry.location ? <span>{entry.location}</span> : null}
-                    </p>
-                    {isCurrent ? (
-                      <span className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-accent-cta/30 bg-accent-cta/[0.06] px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-[0.18em] text-accent-cta">
-                        <span className="h-1.5 w-1.5 rounded-full bg-accent-cta" />
-                        Current
-                      </span>
-                    ) : null}
-                  </div>
-
-                  <article className="world-measure">
-                    <h3 className="font-serif text-2xl leading-tight text-foreground sm:text-[1.75rem]">
-                      {entry.title}
-                    </h3>
-                    {entry.description ? (
-                      <p className="mt-3 text-[1.0625rem] leading-relaxed text-foreground/80">
-                        {entry.description}
-                      </p>
-                    ) : null}
-
-                    <ul className="mt-5 space-y-3">
-                      {entry.accomplishments.map((accomplishment) => (
-                        <li
-                          key={accomplishment.slice(0, 32)}
-                          className="relative pl-5 leading-relaxed text-foreground/85"
-                        >
-                          <span
-                            aria-hidden="true"
-                            className="absolute left-0 top-[0.7em] h-px w-2.5 bg-accent-cta"
-                          />
-                          {emphasiseMetrics(accomplishment)}
-                        </li>
-                      ))}
-                    </ul>
-
-                    {entry.technologies?.length ? (
-                      <ul
-                        className="mt-6 flex flex-wrap gap-2"
-                        aria-label={`Technologies used at ${entry.company}`}
-                      >
-                        {entry.technologies.map((tech) => (
-                          <Tag key={tech}>{tech}</Tag>
-                        ))}
-                      </ul>
-                    ) : null}
-                  </article>
-                </li>
-              );
-            })}
-          </ol>
-        </WorldContentSurface>
-      </section>
-
-      <section
-        id="skills"
-        data-cam
-        tabIndex={-1}
-        aria-labelledby="skills-title"
-        className="world-sec section-container relative z-10"
-      >
-        <WorldContentSurface className="p-6 sm:p-10 lg:p-12">
-          <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-            <SectionHeader
-              id="skills"
-              eyebrow={skills.copy.eyebrow}
-              title={skills.copy.title}
-              className="mb-0 sm:mb-0"
-            />
-            <ul
-              className="flex flex-wrap items-center gap-2 text-xs sm:pb-4"
-              aria-label="Proficiency key"
-            >
-              {proficiencyLegend.map(({ key, label }) => (
-                <li
-                  key={key}
-                  className={cn(
-                    "rounded-full border px-2.5 py-1",
-                    proficiencyStyles[key],
-                  )}
-                >
-                  {label}
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="mt-10 grid gap-x-10 gap-y-10 sm:mt-12 md:grid-cols-2 lg:grid-cols-3">
-            {orderedSkillCategories.map((category) => {
-              const isCertifications = category.id === "certifications";
-              return (
-                <div key={category.id}>
-                  <h3 className="mb-4 border-b border-[var(--world-line)] pb-3 font-serif text-xl text-foreground">
-                    {category.name}
-                  </h3>
-                  {isCertifications ? (
-                    <ul className="space-y-3">
-                      {category.skills.map((cert) => (
-                        <li
-                          key={cert.name}
-                          className="flex items-start gap-3 text-sm leading-snug text-foreground/90"
-                        >
-                          <AwardIcon className="mt-0.5 h-4 w-4 shrink-0 text-accent-cta" />
-                          <span>{cert.name}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <ul className="flex flex-wrap gap-2">
-                      {category.skills.map((skill) => {
-                        const level = skill.proficiency ?? "familiar";
-                        return (
-                          <li
-                            key={skill.name}
-                            className={cn(
-                              "rounded-full border px-3 py-1.5 text-sm",
-                              proficiencyStyles[level],
-                            )}
-                          >
-                            {skill.name}
-                            <span className="sr-only"> ({level})</span>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
+            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--world-line-soft)] bg-[var(--world-line-soft)]">
+              {aboutContent.highlights.map((item) => (
+                <div key={item.label} className="bg-white/60 p-5">
+                  <dt className="sr-only">{item.label}</dt>
+                  <dd>
+                    <span className="block font-serif text-3xl text-accent-cta sm:text-4xl">
+                      {item.value}
+                    </span>
+                    {/* Already read out as the term above. */}
+                    <span aria-hidden="true" className="mt-2 block text-xs leading-snug text-[var(--world-bone-dim)]">
+                      {item.label}
+                    </span>
+                  </dd>
                 </div>
-              );
-            })}
+              ))}
+            </dl>
           </div>
-        </WorldContentSurface>
-      </section>
 
-      <section
-        id="projects"
-        data-cam
-        tabIndex={-1}
-        aria-labelledby="projects-title"
-        className="world-sec section-container relative z-10"
-      >
-        <WorldContentSurface className="p-6 sm:p-10 lg:p-12">
-          <SectionHeader
-            id="projects"
-            eyebrow={projects.copy.eyebrow}
-            title={projects.copy.title}
-          >
-            <p className="mt-4 max-w-[60ch] text-lg text-muted-foreground">
-              {projects.copy.body}
-            </p>
-          </SectionHeader>
+          <div className="world-measure space-y-6 text-[1.0625rem] leading-[1.75] text-foreground/90">
+            <p className="drop-cap">{aboutContent.paragraphs[0]}</p>
+            {aboutContent.paragraphs.slice(1).map((paragraph) => (
+              <p key={paragraph.slice(0, 24)}>{paragraph}</p>
+            ))}
+          </div>
+        </div>
+      </PanelSection>
 
-          <ul className="grid gap-5 md:grid-cols-2">
-            {featuredProjects.map((project, index) => {
-              const links = [
-                project.url ? { label: "Live site", href: project.url } : null,
-                project.sourceUrl
-                  ? {
-                      label:
-                        project.sourceType === "gitlab"
-                          ? "Source on GitLab"
-                          : "Source on GitHub",
-                      href: project.sourceUrl,
-                    }
-                  : null,
-              ].filter((link): link is { label: string; href: string } =>
-                Boolean(link),
-              );
+      <PanelSection id="experience">
+        <SectionHeader
+          id="experience"
+        >
+          <p className="mt-4 max-w-[60ch] text-lg text-muted-foreground">
+            {experience.copy.body}
+          </p>
+        </SectionHeader>
 
-              return (
-                <li key={project.id}>
-                  <article className="world-card flex h-full flex-col p-6 sm:p-7">
-                    <div className="mb-4 flex items-baseline justify-between gap-4">
-                      <h3 className="font-serif text-2xl leading-tight text-foreground">
-                        {project.title}
-                      </h3>
-                      <span
-                        aria-hidden="true"
-                        className="font-serif text-sm italic text-[var(--world-muted)]"
-                      >
-                        {String(index + 1).padStart(2, "0")}
-                      </span>
-                    </div>
-                    <p className="mb-6 grow leading-relaxed text-muted-foreground">
-                      {project.description}
+        <ol className="space-y-12 sm:space-y-14">
+          {experienceEntries.map((entry) => {
+            const duration = formatDuration(entry, currentMonth);
+            const isCurrent = !entry.endDate;
+            return (
+              <li
+                key={`${entry.company}-${entry.startDate}`}
+                className="grid gap-5 border-t border-[var(--world-line)] pt-8 first:border-t-0 first:pt-0 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-12"
+              >
+                <div className="lg:sticky lg:top-[calc(var(--world-nav-h)+1.5rem)] lg:self-start">
+                  <p className="text-lg font-medium text-accent-cta">
+                    {entry.company}
+                  </p>
+                  <p className="mt-1 text-sm tabular-nums text-[var(--world-bone-dim)]">
+                    {entry.startDate} – {entry.endDate ?? "Present"}
+                  </p>
+                  <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-[var(--world-muted)]">
+                    {duration ? <span>{duration}</span> : null}
+                    {duration && entry.location ? (
+                      <span aria-hidden="true">·</span>
+                    ) : null}
+                    {entry.location ? <span>{entry.location}</span> : null}
+                  </p>
+                  {isCurrent ? (
+                    <span className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-accent-cta/30 bg-accent-cta/[0.06] px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-[0.18em] text-accent-cta">
+                      <span className="h-1.5 w-1.5 rounded-full bg-accent-cta" />
+                      Current
+                    </span>
+                  ) : null}
+                </div>
+
+                <article className="world-measure">
+                  <h3 className="font-serif text-2xl leading-tight text-foreground sm:text-[1.75rem]">
+                    {entry.title}
+                  </h3>
+                  {entry.description ? (
+                    <p className="mt-3 text-[1.0625rem] leading-relaxed text-foreground/80">
+                      {entry.description}
                     </p>
+                  ) : null}
+
+                  <ul className="mt-5 space-y-3">
+                    {entry.accomplishments.map((accomplishment) => (
+                      <li
+                        key={accomplishment.slice(0, 32)}
+                        className="relative pl-5 leading-relaxed text-foreground/85"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="absolute left-0 top-[0.7em] h-px w-2.5 bg-accent-cta"
+                        />
+                        {emphasiseMetrics(accomplishment)}
+                      </li>
+                    ))}
+                  </ul>
+
+                  {entry.technologies?.length ? (
                     <ul
-                      className="flex flex-wrap gap-2"
-                      aria-label={`Technologies used in ${project.title}`}
+                      className="mt-6 flex flex-wrap gap-2"
+                      aria-label={`Technologies used at ${entry.company}`}
                     >
-                      {project.technologies.map((tech) => (
+                      {entry.technologies.map((tech) => (
                         <Tag key={tech}>{tech}</Tag>
                       ))}
                     </ul>
-                    {links.length ? (
-                      <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 border-t border-[var(--world-line-soft)] pt-4">
-                        {links.map((link) => (
-                          <a
-                            key={link.href}
-                            href={link.href}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="world-link world-focus group/link inline-flex items-center gap-1.5 text-sm font-medium"
-                          >
-                            {link.label}
-                            <ArrowUpRightIcon className="h-3.5 w-3.5 transition-transform group-hover/link:-translate-y-0.5 group-hover/link:translate-x-0.5" />
-                            <span className="sr-only">(opens in a new tab)</span>
-                          </a>
-                        ))}
-                      </div>
-                    ) : null}
-                  </article>
-                </li>
-              );
-            })}
-          </ul>
-        </WorldContentSurface>
-      </section>
+                  ) : null}
+                </article>
+              </li>
+            );
+          })}
+        </ol>
+      </PanelSection>
 
-      <section
-        id="contact"
-        data-cam
-        tabIndex={-1}
-        aria-labelledby="contact-title"
-        className="world-sec section-container relative z-10"
-      >
-        <WorldContentSurface tone="bold" className="p-6 sm:p-10 lg:p-14">
+      <PanelSection id="skills">
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
           <SectionHeader
-            id="contact"
-            eyebrow={contact.copy.eyebrow}
-            title={contact.copy.title}
-            align="center"
+            id="skills"
+            className="mb-0 sm:mb-0"
+          />
+          <ul
+            className="flex flex-wrap items-center gap-2 text-xs sm:pb-4"
+            aria-label="Proficiency key"
           >
-            <p className="mx-auto mt-5 max-w-[34ch] text-xl leading-relaxed text-foreground/80 sm:text-2xl">
-              {contact.copy.body}
-            </p>
-          </SectionHeader>
-
-          <ul className="mx-auto grid max-w-4xl gap-4 sm:grid-cols-3 sm:gap-5">
-            {contactLinks.map(({ label, href, value, Icon }) => {
-              const isEmail = href.startsWith("mailto");
-              return (
-                <li key={label}>
-                  <div className="world-card group relative flex h-full flex-wrap items-center gap-x-4 gap-y-3 p-5 sm:flex-col sm:flex-nowrap sm:p-6 sm:text-center">
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--world-line)] bg-[var(--world-raised)] text-[var(--world-bone)] transition-colors group-hover:border-accent-cta/40 group-hover:text-[var(--world-accent)]">
-                      <Icon className="h-[18px] w-[18px]" />
-                    </span>
-                    <div className="min-w-0 flex-1 sm:flex-none">
-                      <a
-                        href={href}
-                        target={isEmail ? undefined : "_blank"}
-                        rel={isEmail ? undefined : "noopener noreferrer"}
-                        className="world-focus world-stretched-link font-serif text-xl text-foreground"
-                      >
-                        {label}
-                        {isEmail ? null : (
-                          <span className="sr-only"> (opens in a new tab)</span>
-                        )}
-                      </a>
-                      <span
-                        className={cn(
-                          "mt-1 block text-sm text-muted-foreground transition-colors group-hover:text-foreground sm:mt-2",
-                          // Only the address has to break anywhere.
-                          isEmail && "break-all",
-                        )}
-                      >
-                        {value}
-                      </span>
-                    </div>
-                    {isEmail ? (
-                      <div className="ml-15 basis-full sm:ml-0 sm:basis-auto">
-                        <CopyEmailButton email={personInfo.email} />
-                      </div>
-                    ) : (
-                      <ArrowUpRightIcon
-                        className="h-4 w-4 text-[var(--world-muted)] transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--world-accent)] sm:hidden"
-                      />
-                    )}
-                  </div>
-                </li>
-              );
-            })}
+            {(Object.keys(proficiencyStyles) as SkillProficiency[]).map((level) => (
+              <li
+                key={level}
+                className={cn(
+                  "rounded-full border px-2.5 py-1 capitalize",
+                  proficiencyStyles[level],
+                )}
+              >
+                {level}
+              </li>
+            ))}
           </ul>
-        </WorldContentSurface>
-      </section>
+        </div>
+
+        <div className="mt-10 grid gap-x-10 gap-y-10 sm:mt-12 md:grid-cols-2 lg:grid-cols-3">
+          {skillCategories.map((category) => {
+            const isCertifications = category.id === "certifications";
+            return (
+              <div key={category.id}>
+                <h3 className="mb-4 border-b border-[var(--world-line)] pb-3 font-serif text-xl text-foreground">
+                  {category.name}
+                </h3>
+                {isCertifications ? (
+                  <ul className="space-y-3">
+                    {category.skills.map((cert) => (
+                      <li
+                        key={cert.name}
+                        className="flex items-start gap-3 text-sm leading-snug text-foreground/90"
+                      >
+                        <AwardIcon className="mt-0.5 h-4 w-4 shrink-0 text-accent-cta" />
+                        <span>{cert.name}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <ul className="flex flex-wrap gap-2">
+                    {category.skills.map((skill) => {
+                      const level = skill.proficiency ?? "familiar";
+                      return (
+                        <li
+                          key={skill.name}
+                          className={cn(
+                            "rounded-full border px-3 py-1.5 text-sm",
+                            proficiencyStyles[level],
+                          )}
+                        >
+                          {skill.name}
+                          <span className="sr-only"> ({level})</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </PanelSection>
+
+      <PanelSection id="projects">
+        <SectionHeader
+          id="projects"
+        >
+          <p className="mt-4 max-w-[60ch] text-lg text-muted-foreground">
+            {projects.copy.body}
+          </p>
+        </SectionHeader>
+
+        <ul className="grid gap-5 md:grid-cols-2">
+          {projectEntries.map((project, index) => (
+            <li key={project.id}>
+              <article className="world-card flex h-full flex-col p-6 sm:p-7">
+                <div className="mb-4 flex items-baseline justify-between gap-4">
+                  <h3 className="font-serif text-2xl leading-tight text-foreground">
+                    {project.title}
+                  </h3>
+                  <span
+                    aria-hidden="true"
+                    className="font-serif text-sm italic text-[var(--world-muted)]"
+                  >
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                </div>
+                <p className="mb-6 grow leading-relaxed text-muted-foreground">
+                  {project.description}
+                </p>
+                <ul
+                  className="flex flex-wrap gap-2"
+                  aria-label={`Technologies used in ${project.title}`}
+                >
+                  {project.technologies.map((tech) => (
+                    <Tag key={tech}>{tech}</Tag>
+                  ))}
+                </ul>
+                {project.sourceUrl ? (
+                  <div className="mt-6 flex border-t border-[var(--world-line-soft)] pt-4">
+                    <a
+                      href={project.sourceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="world-link world-focus group/link inline-flex items-center gap-1.5 text-sm font-medium"
+                    >
+                      Source on GitHub
+                      <ArrowUpRightIcon className="h-3.5 w-3.5 transition-transform group-hover/link:-translate-y-0.5 group-hover/link:translate-x-0.5" />
+                      <span className="sr-only">(opens in a new tab)</span>
+                    </a>
+                  </div>
+                ) : null}
+              </article>
+            </li>
+          ))}
+        </ul>
+      </PanelSection>
+
+      <PanelSection id="contact" tone="bold" className="p-6 sm:p-10 lg:p-14">
+        <SectionHeader
+          id="contact"
+          align="center"
+        >
+          <p className="mx-auto mt-5 max-w-[34ch] text-xl leading-relaxed text-foreground/80 sm:text-2xl">
+            {contact.copy.body}
+          </p>
+        </SectionHeader>
+
+        <ul className="mx-auto grid max-w-4xl gap-4 sm:grid-cols-3 sm:gap-5">
+          {contactLinks.map(({ label, href, value, Icon }) => {
+            const isEmail = href.startsWith("mailto");
+            return (
+              <li key={label}>
+                <div className="world-card group relative flex h-full flex-wrap items-center gap-x-4 gap-y-3 p-5 sm:flex-col sm:flex-nowrap sm:p-6 sm:text-center">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--world-line)] bg-[var(--world-raised)] text-[var(--world-bone)] transition-colors group-hover:border-accent-cta/40 group-hover:text-[var(--world-accent)]">
+                    <Icon className="h-[18px] w-[18px]" />
+                  </span>
+                  <div className="min-w-0 flex-1 sm:flex-none">
+                    <a
+                      href={href}
+                      target={isEmail ? undefined : "_blank"}
+                      rel={isEmail ? undefined : "noopener noreferrer"}
+                      className="world-focus world-stretched-link font-serif text-xl text-foreground"
+                    >
+                      {label}
+                      {isEmail ? null : (
+                        <span className="sr-only"> (opens in a new tab)</span>
+                      )}
+                    </a>
+                    <span
+                      className={cn(
+                        "mt-1 block text-sm text-muted-foreground transition-colors group-hover:text-foreground sm:mt-2",
+                        // Only the address has to break anywhere.
+                        isEmail && "break-all",
+                      )}
+                    >
+                      {value}
+                    </span>
+                  </div>
+                  {isEmail ? (
+                    <div className="ml-15 basis-full sm:ml-0 sm:basis-auto">
+                      <CopyEmailButton email={personInfo.email} />
+                    </div>
+                  ) : (
+                    <ArrowUpRightIcon
+                      className="h-4 w-4 text-[var(--world-muted)] transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--world-accent)] sm:hidden"
+                    />
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </PanelSection>
     </>
   );
 }

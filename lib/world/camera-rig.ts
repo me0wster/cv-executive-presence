@@ -9,7 +9,7 @@ const _direction = new THREE.Vector3();
 interface CameraRigOptions {
   waypoints: CameraWaypoint[];
   camera: THREE.PerspectiveCamera;
-  isMobile?: () => boolean;
+  isMobile: () => boolean;
 }
 
 interface CameraRig {
@@ -33,30 +33,15 @@ function fitAspect(
   return fov * (1 + narrowFactor * 0.4);
 }
 
-function resolveWaypoint(
-  waypoint: CameraWaypoint,
-  isMobile: boolean
-): { position: THREE.Vector3; target: THREE.Vector3; fov: number } {
-  if (isMobile && waypoint.mobile) {
-    return {
-      position: new THREE.Vector3(...waypoint.mobile.position),
-      target: new THREE.Vector3(...waypoint.mobile.target),
-      fov: waypoint.mobile.fov,
-    };
-  }
-
-  return {
-    position: new THREE.Vector3(...waypoint.position),
-    target: new THREE.Vector3(...waypoint.target),
-    fov: waypoint.fov,
-  };
+/** The curve the camera follows through a set of waypoints. */
+export function flightCurve(points: CameraWaypoint["position"][]) {
+  return new THREE.CatmullRomCurve3(points.map((point) => new THREE.Vector3(...point)), false, "catmullrom", 0.42);
 }
 
 export function createCameraRig(options: CameraRigOptions): CameraRig {
-  const { camera, waypoints } = options;
-  const isMobile = options.isMobile ?? (() => window.innerWidth < 768);
+  const { camera, waypoints, isMobile } = options;
 
-  let views: ReturnType<typeof resolveWaypoint>[] = [];
+  let shots: Pick<CameraWaypoint, "position" | "target" | "fov">[] = [];
   let curveP = new THREE.CatmullRomCurve3();
   let curveT = new THREE.CatmullRomCurve3();
   let builtForMobile: boolean | null = null;
@@ -67,9 +52,9 @@ export function createCameraRig(options: CameraRigOptions): CameraRig {
     const mobile = isMobile();
     if (mobile === builtForMobile) return;
     builtForMobile = mobile;
-    views = waypoints.map((waypoint) => resolveWaypoint(waypoint, mobile));
-    curveP = new THREE.CatmullRomCurve3(views.map((v) => v.position), false, "catmullrom", 0.42);
-    curveT = new THREE.CatmullRomCurve3(views.map((v) => v.target), false, "catmullrom", 0.42);
+    shots = waypoints.map((waypoint) => (mobile && waypoint.mobile) || waypoint);
+    curveP = flightCurve(shots.map((shot) => shot.position));
+    curveT = flightCurve(shots.map((shot) => shot.target));
   }
 
   return {
@@ -82,7 +67,7 @@ export function createCameraRig(options: CameraRigOptions): CameraRig {
 
       const index = Math.min(Math.floor(progress), last - 1);
       const local = progress - index;
-      let fov = lerp(views[index].fov, views[index + 1].fov, local);
+      let fov = lerp(shots[index].fov, shots[index + 1].fov, local);
       fov = fitAspect(_position, _target, fov);
 
       const parallax = 1 - Math.min(progress / 1.6, 1) * 0.55;

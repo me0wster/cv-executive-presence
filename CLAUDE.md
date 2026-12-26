@@ -15,7 +15,8 @@ Package manager is pnpm. There is no test suite.
 
 ## Layout
 
-- `app/` – `layout.tsx` (fonts, metadata, `viewport`), `page.tsx` (renders `ScrollWorldExperience`), `globals.css` (all styling), `providers.tsx` (PostHog)
+- `app/` – `layout.tsx` (fonts, metadata, `viewport`), `page.tsx` (renders `ScrollWorldExperience`), `globals.css` (all styling)
+- `instrumentation-client.ts` – starts PostHog
 - `components/world/` – the whole UI
   - `ScrollWorldExperience.tsx` – page shell; owns scroll → active chapter, progress bar, navigation
   - `WorldChapterSections.tsx` – all six sections' markup

@@ -5,13 +5,13 @@ export interface PersonInfo {
   tagline: string;
   animatedSkills: string[];
   email: string;
-  linkedIn?: string;
-  github?: string;
-  photo?: {
+  linkedIn: string;
+  github: string;
+  photo: {
     src: string;
     alt: string;
   };
-  monogram?: string;
+  monogram: string;
 }
 
 export interface ExperienceEntry {
@@ -23,10 +23,7 @@ export interface ExperienceEntry {
   description: string;
   accomplishments: string[];
   technologies?: string[];
-  order: number;
 }
-
-type SourcePlatform = "github" | "gitlab";
 
 export interface ProjectEntry {
   id: string;
@@ -34,14 +31,10 @@ export interface ProjectEntry {
   description: string;
   longDescription?: string;
   technologies: string[];
-  url?: string;
   sourceUrl?: string;
-  sourceType?: SourcePlatform;
-  featured: boolean;
-  order: number;
 }
 
-type SkillProficiency = "expert" | "proficient" | "familiar";
+export type SkillProficiency = "expert" | "proficient" | "familiar";
 
 export interface Skill {
   name: string;
@@ -52,5 +45,4 @@ export interface SkillCategory {
   id: string;
   name: string;
   skills: Skill[];
-  order: number;
 }

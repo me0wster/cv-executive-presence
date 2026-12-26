@@ -8,13 +8,13 @@ import type { ScrollWorldScene } from "@/lib/world/scene/types";
 import { createWaterMaterial } from "@/lib/world/scene/water";
 
 interface BuildExecutivePresenceWorldOptions {
-  particleScale?: number;
+  particleScale: number;
   colors: SceneColors;
-  isMobile?: boolean;
+  isMobile: boolean;
   /** Needed to bake the sky into an environment map for reflections. */
-  renderer?: THREE.WebGLRenderer;
+  renderer: THREE.WebGLRenderer;
   /** Shadow map size; 0 turns shadows off. */
-  shadowMapSize?: number;
+  shadowMapSize: number;
 }
 
 /** Half-width of the area around the view that receives sun shadows. */
@@ -40,14 +40,13 @@ export function buildExecutivePresenceWorld(
   scene: THREE.Scene,
   options: BuildExecutivePresenceWorldOptions
 ): ScrollWorldScene {
-  const particleScale = options.particleScale ?? 0.4;
+  const { particleScale, isMobile, renderer, shadowMapSize } = options;
   const routeLength = ROUTE.south - ROUTE.north;
-  const isMobile = Boolean(options.isMobile);
   let colors = options.colors;
   const uniforms = createWorldUniforms(colors.background, colors.sun);
   const root = new THREE.Group();
 
-  const shadows = (options.shadowMapSize ?? 0) > 0;
+  const shadows = shadowMapSize > 0;
 
   // The floor is the harbour and rivers around the island: smooth water that
   // reflects the sky, broken up by ripples.
@@ -65,7 +64,7 @@ export function buildExecutivePresenceWorld(
   cityData.catch(() => {}); // handled in prepare()
 
   // The sky, and the same sky as image-based lighting for every surface.
-  const sky = createSky(options.colors, options.renderer);
+  const sky = createSky(options.colors, renderer);
   root.add(sky.mesh);
   // Baked in prepare(), not here: baking and compiling cold shaders would
   // otherwise freeze the page for seconds on a first visit.
@@ -77,8 +76,7 @@ export function buildExecutivePresenceWorld(
   keyLight.position.copy(SUN_DIRECTION).multiplyScalar(60);
   keyLight.castShadow = shadows;
   if (shadows) {
-    const size = options.shadowMapSize ?? 2048;
-    keyLight.shadow.mapSize.set(size, size);
+    keyLight.shadow.mapSize.set(shadowMapSize, shadowMapSize);
     const shadowCamera = keyLight.shadow.camera;
     shadowCamera.left = -SHADOW_EXTENT;
     shadowCamera.right = SHADOW_EXTENT;
@@ -86,7 +84,6 @@ export function buildExecutivePresenceWorld(
     shadowCamera.bottom = -SHADOW_EXTENT;
     shadowCamera.near = 1;
     shadowCamera.far = 160;
-    shadowCamera.updateProjectionMatrix();
     keyLight.shadow.bias = -0.0004;
     keyLight.shadow.normalBias = 0.025;
   }
@@ -102,8 +99,6 @@ export function buildExecutivePresenceWorld(
   const lightUp = new THREE.Vector3().crossVectors(SUN_DIRECTION, lightRight);
   const forward = new THREE.Vector3();
   const focus = new THREE.Vector3();
-  const background = new THREE.Color(options.colors.background);
-  scene.background = background;
 
   // Dust in the air along the whole route.
   const dust = (color: string, size: number) =>
@@ -156,7 +151,6 @@ export function buildExecutivePresenceWorld(
       keyLight.color.set(colors.keyLight);
       fillLight.color.set(colors.skyLight);
       fillLight.groundColor.set(colors.groundLight);
-      background.set(colors.background);
       particles.material.color.set(colors.particles);
       wisps.material.color.set(colors.wisps);
       city?.setColors(colors);
@@ -173,7 +167,6 @@ export function buildExecutivePresenceWorld(
       if (progress <= 0) uniforms.uRiseOrigin.value.set(camera.position.x, camera.position.z);
     },
     async prepare(camera) {
-      const { renderer } = options;
       await sky.precompile();
       try {
         const data = await cityData;
@@ -183,13 +176,13 @@ export function buildExecutivePresenceWorld(
           city.dispose();
           return;
         }
-        city.setColors(colors); // in case the theme changed meanwhile
+        city.setColors(colors); // the theme may have changed while it was built
         root.add(city.group);
       } catch (error) {
         // Without the city there is still the harbour and the sky.
         console.warn("The city could not be loaded", error);
       }
-      if (!renderer || disposed) return;
+      if (disposed) return;
       scene.environment = sky.bake();
       // The environment map changes every material's shader, so compile
       // after baking.
@@ -212,18 +205,14 @@ export function buildExecutivePresenceWorld(
         .addScaledVector(lightUp, b)
         .addScaledVector(SUN_DIRECTION, along);
       keyLight.target.position.copy(focus);
-      keyLight.target.updateMatrixWorld();
       keyLight.position.copy(focus).addScaledVector(SUN_DIRECTION, 70);
-      keyLight.updateMatrixWorld();
     },
     dispose() {
       disposed = true;
       city?.dispose();
       sky.dispose();
       scene.environment = null;
-      scene.remove(keyLight.target);
       disposables.forEach((item) => item.dispose());
-      scene.remove(root, keyLight, fillLight);
     },
   };
 }

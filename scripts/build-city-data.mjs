@@ -798,12 +798,13 @@ const bridges = [
 const landmark = (lon, lat) => {
   const [x, y] = project(lon, lat);
   const ring = index.find(x, y)?.ring;
-  const [cx, cy] = ring ? centroid(ring) : [x, y];
+  if (!ring) throw new Error(`No footprint found for the landmark at ${lon}, ${lat}`);
+  const [cx, cy] = centroid(ring);
   return {
     x: Math.round(cx * 10) / 10,
     y: Math.round(cy * 10) / 10,
-    turn: ring ? Number(bestTurn(ring).toFixed(4)) : 0,
-    ring: ring ? simplify(ring, 1.5).slice(0, -1).map(([px, py]) => [Number((px - cx).toFixed(1)), Number((py - cy).toFixed(1))]) : [],
+    turn: Number(bestTurn(ring).toFixed(4)),
+    ring: simplify(ring, 1.5).slice(0, -1).map(([px, py]) => [Number((px - cx).toFixed(1)), Number((py - cy).toFixed(1))]),
   };
 };
 const landmarks = {

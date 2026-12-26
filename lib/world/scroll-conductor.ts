@@ -6,8 +6,7 @@ const DAMPING = 5.2;
 
 interface ScrollConductorOptions {
   sections: HTMLElement[];
-  reducedMotion?: boolean;
-  onUpdate?: (state: ScrollProgressState) => void;
+  onUpdate: (state: ScrollProgressState) => void;
 }
 
 interface ScrollConductor {
@@ -15,19 +14,10 @@ interface ScrollConductor {
   destroy: () => void;
 }
 
-function segment(progress: number, count: number) {
-  const last = count - 1;
-  const index = clamp(Math.floor(progress), 0, last);
-  return { index, next: Math.min(last, index + 1) };
-}
-
 export function createScrollConductor(
   options: ScrollConductorOptions
 ): ScrollConductor {
-  const sections = options.sections;
-
-  const reduce = Boolean(options.reducedMotion);
-  const onUpdate = options.onUpdate ?? (() => undefined);
+  const { sections, onUpdate } = options;
 
   let anchors: number[] = [];
   let exact = 0;
@@ -73,15 +63,6 @@ export function createScrollConductor(
     return anchors.length - 1;
   }
 
-  function state(): ScrollProgressState {
-    const smoothSegment = segment(smooth, sections.length);
-    return {
-      smooth,
-      smoothIndex: smoothSegment.index,
-      smoothNext: smoothSegment.next,
-    };
-  }
-
   function readScroll() {
     exact = progressAt(window.scrollY);
   }
@@ -91,12 +72,12 @@ export function createScrollConductor(
     lastTime = now;
 
     const previousSmooth = smooth;
-    smooth = reduce ? exact : damp(smooth, exact, DAMPING, dt);
+    smooth = damp(smooth, exact, DAMPING, dt);
     if (Math.abs(smooth - exact) < 0.0001) smooth = exact;
 
     if (dirty || smooth !== previousSmooth) {
       dirty = false;
-      onUpdate(state());
+      onUpdate({ smooth });
     }
 
     frame = requestAnimationFrame(tick);
@@ -128,9 +109,7 @@ export function createScrollConductor(
 
     window.addEventListener("scroll", readScroll, { passive: true });
     window.addEventListener("resize", onResize, { passive: true });
-    window.addEventListener("orientationchange", onResize, { passive: true });
     window.addEventListener("pageshow", onResize);
-    window.addEventListener("hashchange", onResize);
     document.addEventListener("visibilitychange", onVisibility);
 
     sections.forEach((section) => resizeObserver.observe(section));
@@ -144,9 +123,7 @@ export function createScrollConductor(
 
     window.removeEventListener("scroll", readScroll);
     window.removeEventListener("resize", onResize);
-    window.removeEventListener("orientationchange", onResize);
     window.removeEventListener("pageshow", onResize);
-    window.removeEventListener("hashchange", onResize);
     document.removeEventListener("visibilitychange", onVisibility);
     resizeObserver.disconnect();
   }

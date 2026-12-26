@@ -48,9 +48,8 @@ class FacetBuilder {
     const contour = outline.map(([x, z]) => new THREE.Vector2(x, z));
     for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(contour, [])) {
       const at = (n: number): Point => [outline[n][0], y, outline[n][1]];
-      const [a, b, c] = [at(i), at(j), at(k)];
-      const upward = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]) > 0;
-      this.triangle(a, upward ? b : c, upward ? c : b, a, [1, 0, 0]);
+      // Reversed, so that the cap faces up.
+      this.triangle(at(i), at(k), at(j), at(i), [1, 0, 0]);
     }
   }
 
@@ -231,7 +230,7 @@ export function buildLandmarks(data: CityData, materials: LandmarkMaterials, sha
 
   const add = (geometry: THREE.BufferGeometry, material: THREE.Material, site: { x: number; z: number; turn?: number }) => {
     const mesh = new THREE.Mesh(geometry, material);
-    mesh.position.set(site.x, 0.03, site.z);
+    mesh.position.set(site.x, 0, site.z);
     mesh.rotation.y = site.turn ?? 0;
     mesh.castShadow = shadows;
     mesh.receiveShadow = shadows;
@@ -255,7 +254,7 @@ export function buildLandmarks(data: CityData, materials: LandmarkMaterials, sha
     const { solid, cables } = bridge(site);
     add(solid, site.stone ? materials.granite : materials.steel, site);
     const lines = new THREE.LineSegments(cables, materials.cable);
-    lines.position.set(site.x, 0.03, site.z);
+    lines.position.set(site.x, 0, site.z);
     lines.rotation.y = site.turn;
     group.add(lines);
     geometries.push(cables);

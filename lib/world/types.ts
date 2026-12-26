@@ -38,8 +38,6 @@ export interface WorldChapter {
 
 export interface ScrollProgressState {
   smooth: number;
-  smoothIndex: number;
-  smoothNext: number;
 }
 
 export interface QualityProfile {
