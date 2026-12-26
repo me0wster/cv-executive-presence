@@ -1,13 +1,6 @@
 @import "tailwindcss";
 
-/*
- * Executive Theme
- * Based on specs/002-executive-redesign/reference/index.css
- * Warm beige palette inspired by petersand.eu
- */
-
 :root {
-  /* Core Colors - Light Mode */
   --background: oklch(0.9791 0 0);
   --foreground: oklch(0.2727 0 0);
   /* Accent CTA - Burgundy rgb(134, 27, 19) */
@@ -18,42 +11,25 @@
   --border: oklch(0.9067 0 0);
   --ring: oklch(0.8726 0.0291 84.5916);
 
-  /* Typography */
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-serif:
     var(--font-playfair), ui-serif, Georgia, Cambria, "Times New Roman", Times,
     serif;
-  --font-mono:
-    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
-    "Courier New", monospace;
-
-  /* Spacing & Radius */
-  --radius: 0.5rem;
-  --spacing: 0.25rem;
 }
 
-/* Tailwind v4 Theme Integration */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent-cta: var(--accent-cta);
-  --color-accent-cta-foreground: var(--accent-cta-foreground);
   --color-border: var(--border);
   --color-ring: var(--ring);
 
   --font-sans: var(--font-sans);
-  --font-mono: var(--font-mono);
   --font-serif: var(--font-serif);
-
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
 }
 
-/* Base Styles */
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -67,7 +43,6 @@
     @apply bg-background text-foreground;
   }
 
-  /* Typography Hierarchy */
   h1,
   h2,
   h3,
@@ -77,7 +52,6 @@
     @apply font-serif;
   }
 
-  /* Reduced Motion Support */
   @media (prefers-reduced-motion: reduce) {
     html {
       scroll-behavior: auto;
@@ -98,36 +72,38 @@
     opacity: 0;
     transform: translateY(-20px);
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
-/* Component Styles */
 @layer components {
-  /* CTA Button */
   .btn-primary {
-    @apply px-6 py-3 font-sans font-medium rounded-sm transition-colors duration-200;
+    @apply px-6 py-3 font-medium rounded-sm transition-colors duration-200;
     background-color: var(--accent-cta);
     color: var(--accent-cta-foreground);
   }
   .btn-primary:hover {
-    background-color: var(--world-accent-strong, var(--foreground));
-    color: var(--world-accent-fg, var(--background));
+    background-color: var(--world-accent-strong);
+    color: var(--world-accent-fg);
   }
 
-  /* Section Container */
   .section-container {
-    @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24;
+    @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-8 sm:pt-14 sm:pb-10;
   }
 
-  /* Section Heading */
   .section-heading {
-    @apply font-serif text-4xl sm:text-5xl lg:text-6xl italic text-foreground mb-4;
+    @apply font-serif text-4xl sm:text-5xl lg:text-6xl italic text-foreground mb-3;
   }
 
-  /* Drop Cap */
+  /* Hero chapter index: in this layer so its hover utilities can override. */
+  .world-num {
+    color: var(--world-bone);
+  }
+  .world-chip b {
+    color: var(--world-muted);
+  }
+  .world-chip-title {
+    color: var(--world-bone-dim);
+  }
+
   .drop-cap::first-letter {
     @apply font-serif text-6xl float-left mr-3 mt-1 leading-none text-accent-cta;
   }
@@ -182,7 +158,6 @@ html.scroll-world-active {
 
   background: var(--world-ink);
   color: var(--world-bone);
-  color-scheme: light;
   transition:
     background-color 0.4s ease,
     color 0.4s ease;
@@ -201,20 +176,6 @@ html.scroll-world-active {
   opacity: 0.5;
 }
 
-#world-grain {
-  position: fixed;
-  inset: -1px;
-  z-index: 2;
-  pointer-events: none;
-  opacity: 0.03;
-  mix-blend-mode: multiply;
-  background-image: radial-gradient(
-    rgba(255, 255, 255, 0.8) 0.5px,
-    transparent 0.5px
-  );
-  background-size: 3px 3px;
-}
-
 /* Hidden until the runtime has compiled its shaders and drawn a frame. */
 #scroll-world-canvas {
   opacity: 0;
@@ -223,11 +184,6 @@ html.scroll-world-active {
 
 #scroll-world-canvas[data-ready] {
   opacity: 0.9;
-}
-
-.world-page {
-  position: relative;
-  z-index: 10;
 }
 
 /*
@@ -261,7 +217,8 @@ html.scroll-world-active {
 .world-content-surface {
   position: relative;
   isolation: isolate;
-  overflow: hidden;
+  /* clip, not hidden: hidden would stop position: sticky working inside. */
+  overflow: clip;
   border-radius: 16px;
   /* Opaque enough to read over the full-strength city behind. */
   background: linear-gradient(
@@ -271,7 +228,6 @@ html.scroll-world-active {
     color-mix(in srgb, var(--world-ink) 88%, transparent) 100%
   );
   backdrop-filter: blur(24px) saturate(1.05);
-  -webkit-backdrop-filter: blur(24px) saturate(1.05);
   border: 1px solid rgba(255, 255, 255, 0.5);
   box-shadow:
     0 12px 40px color-mix(in srgb, var(--world-bone) 4.5%, transparent),
@@ -345,7 +301,6 @@ html.scroll-world-active {
     0 34px 70px -34px color-mix(in srgb, var(--world-block-to) 75%, transparent),
     inset 0 1px 0 color-mix(in srgb, var(--world-block-accent) 30%, transparent);
   backdrop-filter: none;
-  -webkit-backdrop-filter: none;
 }
 
 /* Warm light falling across the top-left corner. */
@@ -373,19 +328,6 @@ html.scroll-world-active {
 .world-content-surface--bold .world-card:hover,
 .world-content-surface--bold .world-card:focus-within {
   box-shadow: 0 14px 30px -14px color-mix(in srgb, var(--world-block-to) 85%, transparent);
-}
-
-.scroll-world-root .world-sec {
-  position: relative;
-  isolation: isolate;
-}
-
-.scroll-world-root .text-foreground {
-  color: var(--foreground);
-}
-
-.scroll-world-root .text-muted-foreground {
-  color: var(--muted-foreground);
 }
 
 .world-nav {
@@ -431,14 +373,12 @@ html.scroll-world-active {
   border-radius: 14px;
   background: color-mix(in srgb, var(--world-ink) 90%, transparent);
   backdrop-filter: blur(16px) saturate(1.05);
-  -webkit-backdrop-filter: blur(16px) saturate(1.05);
   box-shadow: 0 12px 32px -18px color-mix(in srgb, var(--world-bone) 30%, transparent);
 }
 
 .world-nav-stuck {
   background: color-mix(in srgb, var(--world-ink) 94%, transparent);
   backdrop-filter: blur(14px) saturate(1.05);
-  -webkit-backdrop-filter: blur(14px) saturate(1.05);
 }
 
 .world-scroll-cue {
@@ -472,14 +412,16 @@ html.scroll-world-active {
 .world-sec {
   position: relative;
   isolation: isolate;
+  /* Anchored jumps land below the fixed header instead of underneath it. */
+  scroll-margin-top: calc(var(--world-nav-h) - 1.5rem);
 }
 
 .world-chip {
   display: flex;
   gap: 14px;
   align-items: flex-start;
-  text-decoration: none;
-  color: inherit;
+  border-radius: 6px;
+  padding: 4px 6px 4px 0;
 }
 
 .world-chip b {
@@ -488,7 +430,6 @@ html.scroll-world-active {
   font-weight: 500;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: var(--world-muted);
   margin-bottom: 6px;
 }
 
@@ -497,28 +438,9 @@ html.scroll-world-active {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  margin: 0;
   font-size: 12px;
   line-height: 1.5;
-  color: var(--world-bone-dim);
   max-width: 24ch;
-}
-
-.world-chip {
-  border-radius: 6px;
-  padding: 4px 6px 4px 0;
-}
-
-.scroll-world-root .section-container {
-  padding-top: 2.5rem;
-  padding-bottom: 2rem;
-}
-
-@media (min-width: 640px) {
-  .scroll-world-root .section-container {
-    padding-top: 3.5rem;
-    padding-bottom: 2.5rem;
-  }
 }
 
 .scroll-world-root #contact.section-container {
@@ -535,16 +457,10 @@ html.scroll-world-active {
   margin-top: clamp(14rem, 50svh, 34rem);
 }
 
-.scroll-world-root .section-heading {
-  margin-bottom: 0.75rem;
-  text-shadow: none;
-}
-
 .world-num {
   font-size: clamp(26px, 2.5vw, 36px);
-  font-weight: 300;
+  font-weight: 400;
   letter-spacing: -0.02em;
-  color: var(--world-bone);
   font-variant-numeric: tabular-nums;
 }
 
@@ -566,17 +482,7 @@ html.scroll-world-active {
   }
 }
 
-/* ------------------------------------------------------------------------ */
-/* UI polish: navigation, focus, cards, links                                */
-/* ------------------------------------------------------------------------ */
-
-/* Anchored jumps land below the fixed header instead of underneath it. */
-.scroll-world-root .world-sec {
-  scroll-margin-top: calc(var(--world-nav-h) - 1.5rem);
-}
-
-.scroll-world-root .world-sec:focus,
-.scroll-world-root main:focus {
+.scroll-world-root .world-sec:focus {
   outline: none;
 }
 
@@ -632,6 +538,8 @@ html.scroll-world-active {
   min-height: 36px;
   border: 1px solid color-mix(in oklch, var(--world-accent) 45%, transparent);
   border-radius: 999px;
+  /* A backing, as this can sit straight on the sky. */
+  background: var(--world-raised);
   color: var(--world-accent);
   transition:
     background-color 0.2s ease,
@@ -674,11 +582,6 @@ html.scroll-world-active {
   border: 1px solid var(--world-line-soft);
   border-radius: 14px;
   background: var(--world-card-bg);
-  transition:
-    border-color 0.3s ease,
-    background-color 0.3s ease,
-    box-shadow 0.3s ease,
-    transform 0.3s ease;
 }
 
 .world-card:hover,
@@ -696,7 +599,7 @@ html.scroll-world-active {
   border-radius: inherit;
 }
 
-.world-stretched-link:focus-visible {
+.scroll-world-root .world-stretched-link:focus-visible {
   outline: none;
 }
 
@@ -732,12 +635,11 @@ html.scroll-world-active {
   border-radius: 18px;
   background: color-mix(in srgb, var(--world-surface) 98%, transparent);
   backdrop-filter: blur(16px) saturate(1.05);
-  -webkit-backdrop-filter: blur(16px) saturate(1.05);
   box-shadow: 0 24px 50px -20px color-mix(in srgb, var(--world-bone) 35%, transparent);
   animation: fadeInDown 0.2s ease-out;
 }
 
-/* Smoothly cross-fade surfaces when the theme changes. */
+/* Ease borders, shadows and flat fills on theme change (gradients switch at once). */
 .world-content-surface,
 .world-card,
 .world-nav-stuck {

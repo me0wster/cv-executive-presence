@@ -1,6 +1,6 @@
 import type { SceneColors } from "@/lib/theme/themes";
 
-export type Vec3 = [number, number, number];
+type Vec3 = [number, number, number];
 
 export interface CameraWaypoint {
   position: Vec3;
@@ -22,16 +22,15 @@ export interface WorldChapterState {
   windows: number;
 }
 
-export interface WorldChapterCopy {
+interface WorldChapterCopy {
   eyebrow: string;
   title: string;
-  body: string;
+  body?: string;
 }
 
 export interface WorldChapter {
   id: string;
   label: string;
-  scrollWeight: number;
   copy: WorldChapterCopy;
   camera: CameraWaypoint;
   world: WorldChapterState;

@@ -37,7 +37,7 @@ class FacetBuilder {
 
   /** A wall between two corners, from one height to another. */
   wall(a: [number, number], b: [number, number], y0: number, y1: number) {
-    const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const along: Point = [(b[0] - a[0]) / length, 0, (b[1] - a[1]) / length];
     const origin: Point = [a[0], 0, a[1]];
     this.triangle([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], origin, along);
@@ -97,7 +97,7 @@ function oneWorldTrade() {
   }
   facets.cap(top, y1);
   const spire = mergeGeometries([
-    new THREE.CylinderGeometry(across(19), across(19), up(6), 24).translate(0, up(422), 0),
+    new THREE.CylinderGeometry(across(19), across(19), up(6), 24).translate(0, up(420), 0),
     new THREE.CylinderGeometry(across(0.9), across(2.6), up(119), 8).translate(0, up(481), 0),
   ]);
   return { shaft: facets.build(), spire };
@@ -129,22 +129,20 @@ function liberty(site: LandmarkSite) {
 
   const y = (metres: number) => up(47 + metres);
   const arm = new THREE.CylinderGeometry(across(1.1), across(1.6), up(15), 7)
-    .rotateZ(-0.16)
-    .translate(across(4.2), y(35), 0);
+    .rotateZ(0.16)
+    .translate(-across(4.2), y(35), 0);
   const copper = mergeGeometries([
     new THREE.CylinderGeometry(across(3.4), across(6.4), up(27), 10).translate(0, y(13.5), 0), // robe
     new THREE.CylinderGeometry(across(2), across(3.6), up(5), 10).translate(0, y(29), 0), // shoulders
     new THREE.SphereGeometry(across(2.3), 10, 8).scale(1, 1.25, 1).translate(0, y(34), 0), // head
     new THREE.CylinderGeometry(across(4), across(2.2), up(1.2), 7).translate(0, y(36), 0), // crown
-    new THREE.BoxGeometry(across(2.4), up(7), across(4.2)).translate(-across(4.2), y(24), across(1)), // tablet
+    new THREE.BoxGeometry(across(2.4), up(7), across(4.2)).translate(across(4.2), y(24), across(1)), // tablet
     arm,
-    new THREE.CylinderGeometry(across(1.9), across(0.8), up(2.5), 8).translate(across(5.6), y(43.6), 0), // torch
+    new THREE.CylinderGeometry(across(1.9), across(0.8), up(2.5), 8).translate(-across(5.6), y(43.6), 0), // torch
   ]);
-  const flame = new THREE.SphereGeometry(across(1.5), 8, 6).scale(1, 1.5, 1).translate(across(5.6), y(46), 0);
+  const flame = new THREE.SphereGeometry(across(1.5), 8, 6).scale(1, 1.5, 1).translate(-across(5.6), y(46), 0);
   return { stone, copper, flame };
 }
-
-/* --------------------------------- Bridges -------------------------------- */
 
 function bridge(site: BridgeSite) {
   const { span, half, tower, deck, width, stone } = site;
@@ -217,9 +215,7 @@ function bridge(site: BridgeSite) {
   return { solid: mergeGeometries(solids), cables };
 }
 
-/* ---------------------------------- Build --------------------------------- */
-
-export interface LandmarkMaterials {
+interface LandmarkMaterials {
   glassFacade: THREE.Material;
   stoneFacade: THREE.Material;
   granite: THREE.Material;
@@ -231,7 +227,6 @@ export interface LandmarkMaterials {
 
 export function buildLandmarks(data: CityData, materials: LandmarkMaterials, shadows: boolean) {
   const group = new THREE.Group();
-  group.name = "landmarks";
   const geometries: THREE.BufferGeometry[] = [];
 
   const add = (geometry: THREE.BufferGeometry, material: THREE.Material, site: { x: number; z: number; turn?: number }) => {

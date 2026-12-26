@@ -52,7 +52,7 @@ const skyFragmentShader = /* glsl */ `
   void main() {
     vec3 direction = normalize(vDirection);
     float height = max(direction.y, 0.0);
-    // Haze at the horizon (the fog colour, so distant buildings melt into
+    // Haze at the horizon (the haze colour, so distant buildings melt into
     // it), clearing quickly to the zenith.
     vec3 color = mix(uHorizon, uZenith, pow(smoothstep(0.0, 0.42, height), 0.75));
     float toSun = max(dot(direction, uSunDirection), 0.0);
@@ -104,7 +104,6 @@ export function createSky(colors: SceneColors, renderer?: THREE.WebGLRenderer) {
   const geometry = new THREE.SphereGeometry(1, 48, 24);
   const material = createSkyMaterial(colors);
   const mesh = new THREE.Mesh(geometry, material);
-  mesh.name = "sky";
   mesh.frustumCulled = false;
   mesh.renderOrder = -1000;
 
@@ -129,7 +128,15 @@ export function createSky(colors: SceneColors, renderer?: THREE.WebGLRenderer) {
      * not stall the page.
      */
     async precompile() {
-      await renderer?.compileAsync(bakeScene, new THREE.PerspectiveCamera());
+      if (!renderer) return;
+      // The bake draws into a render target, which needs a different variant of
+      // the shader from drawing to the screen, so compile with one bound.
+      const target = new THREE.WebGLRenderTarget(1, 1);
+      renderer.setRenderTarget(target);
+      const compiled = renderer.compileAsync(bakeScene, new THREE.PerspectiveCamera());
+      renderer.setRenderTarget(null);
+      await compiled;
+      target.dispose();
     },
     /** Re-bakes and returns the environment map (null without a renderer). */
     bake,

@@ -1,6 +1,6 @@
 import type { ProjectEntry } from "@/lib/types";
 
-export const projectEntries: ProjectEntry[] = [
+const projectEntries: ProjectEntry[] = [
   {
     id: "developer-portal",
     title: "Developer Portal",
@@ -42,7 +42,7 @@ export const projectEntries: ProjectEntry[] = [
     id: "ai-sdk-provider",
     title: "Watsonx ai-sdk Provider",
     description:
-      "Building a LLM SDK Provider for ai-sdk to support IBM's Watsonx AI models.",
+      "Building an LLM SDK Provider for ai-sdk to support IBM's Watsonx AI models.",
     technologies: ["TypeScript", "ai-sdk"],
     sourceUrl: "https://github.com/me0wster/watsonx-ai-provider",
     sourceType: "github",

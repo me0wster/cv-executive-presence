@@ -1,5 +1,3 @@
-"use client";
-
 import { ThemeSwitcher } from "@/components/world/ThemeSwitcher";
 import {
   CloseIcon,
@@ -8,8 +6,8 @@ import {
   MenuIcon,
 } from "@/components/world/ui/icons";
 import { personInfo } from "@/lib/data/person";
-import { cn } from "@/lib/utils";
-import { worldConfig } from "@/lib/world/world-config";
+import { cn, isPlainClick } from "@/lib/utils";
+import { worldChapters as chapters } from "@/lib/world/chapters";
 import {
   useCallback,
   useEffect,
@@ -33,7 +31,6 @@ export function WorldNav({
   cityView,
   onCityViewChange,
 }: WorldNavProps) {
-  const chapters = worldConfig.chapters;
   const [isStuck, setIsStuck] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
@@ -43,6 +40,7 @@ export function WorldNav({
     if (open) setMenuOpen(false);
   }, []);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const onScroll = () => setIsStuck(window.scrollY > 40);
@@ -62,11 +60,19 @@ export function WorldNav({
     const onResize = () => {
       if (window.matchMedia("(min-width: 1024px)").matches) setMenuOpen(false);
     };
+    // Tapping or tabbing outside the header closes the menu too.
+    const onOutside = (event: Event) => {
+      if (!headerRef.current?.contains(event.target as Node)) setMenuOpen(false);
+    };
     window.addEventListener("keydown", onKey);
     window.addEventListener("resize", onResize);
+    window.addEventListener("pointerdown", onOutside);
+    window.addEventListener("focusin", onOutside);
     return () => {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("pointerdown", onOutside);
+      window.removeEventListener("focusin", onOutside);
     };
   }, [menuOpen]);
 
@@ -81,9 +87,7 @@ export function WorldNav({
   }, [cityView, menuOpen, themeOpen, onCityViewChange]);
 
   const go = (id: string) => (event: MouseEvent<HTMLAnchorElement>) => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) {
-      return;
-    }
+    if (!isPlainClick(event)) return;
     event.preventDefault();
     setMenuOpen(false);
     onNavigate(id);
@@ -91,6 +95,7 @@ export function WorldNav({
 
   return (
     <header
+      ref={headerRef}
       className={cn(
         "world-nav fixed inset-x-0 top-0 z-50",
         (isStuck || menuOpen) && "world-nav-stuck",
@@ -128,7 +133,7 @@ export function WorldNav({
                   "world-focus relative flex min-h-[44px] items-center rounded-sm text-[11px] uppercase tracking-[0.2em] transition-colors",
                   isContact
                     ? "world-nav-cta"
-                    : isActive
+                    : isActive || !isStuck
                       ? "text-[var(--world-bone)]"
                       : "text-[var(--world-bone-dim)] hover:text-[var(--world-bone)]",
                 )}
@@ -137,7 +142,7 @@ export function WorldNav({
                 {isActive && !isContact ? (
                   <span
                     aria-hidden="true"
-                    className="absolute bottom-2 left-0 h-px w-full bg-[var(--world-brass)]"
+                    className="absolute bottom-2 left-0 h-px w-full bg-[var(--world-accent)]"
                   />
                 ) : null}
               </a>
@@ -188,7 +193,10 @@ export function WorldNav({
             setMenuOpen((open) => !open);
           }}
         >
-          <span className="max-[359px]:sr-only">{menuOpen ? "Close" : chapters[activeChapter]?.label ?? "Menu"}</span>
+          {/* The visible word is the current section, so say what the button is. */}
+          <span className="sr-only">{menuOpen ? "" : "Menu, "}</span>
+          <span className="max-[359px]:sr-only">{menuOpen ? "Close" : chapters[activeChapter].label}</span>
+          {menuOpen ? <span className="sr-only"> menu</span> : null}
           {menuOpen ? (
             <CloseIcon className="h-4 w-4" />
           ) : (

@@ -43,7 +43,7 @@ export function createWorldUniforms(haze: string, sun: string): WorldUniforms {
 
 export type RiseMode = "none" | "up" | "along";
 
-export interface EffectOptions {
+interface EffectOptions {
   uniforms: WorldUniforms;
   /** "up" grows from the ground; "along" (streets) grows along its length. */
   rise?: RiseMode;

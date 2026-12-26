@@ -1,21 +1,13 @@
-import { clamp, lerp } from "@/lib/world/math";
-import type { WorldChapter } from "@/lib/world/types";
-
-export interface InterpolatedWorldState {
-  fog: number;
-  key: number;
-  practicals: number;
-  particles: number;
-  windows: number;
-}
+import { lerp } from "@/lib/world/math";
+import type { WorldChapter, WorldChapterState } from "@/lib/world/types";
 
 export function interpolateWorldState(
   chapters: WorldChapter[],
   progress: number
-): InterpolatedWorldState {
+): WorldChapterState {
   const last = chapters.length - 1;
-  const index = clamp(Math.floor(progress), 0, last - 1);
-  const local = clamp(progress - index, 0, 1);
+  const index = Math.min(Math.floor(progress), last - 1);
+  const local = progress - index;
   const current = chapters[index].world;
   const next = chapters[index + 1].world;
 

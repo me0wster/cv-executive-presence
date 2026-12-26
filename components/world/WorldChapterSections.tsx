@@ -1,6 +1,3 @@
-"use client";
-
-import { DropCap } from "@/components/ui/drop-cap";
 import { EditorialChip } from "@/components/world/ui/EditorialChip";
 import {
   ArrowRightIcon,
@@ -18,9 +15,8 @@ import { aboutContent, personInfo } from "@/lib/data/person";
 import { getFeaturedProjects } from "@/lib/data/projects";
 import { skillCategories } from "@/lib/data/skills";
 import type { ExperienceEntry, Skill } from "@/lib/types";
-import { cn } from "@/lib/utils";
-import type { WorldChapter } from "@/lib/world/types";
-import { worldConfig } from "@/lib/world/world-config";
+import { cn, isPlainClick } from "@/lib/utils";
+import { worldChapters } from "@/lib/world/chapters";
 import Image from "next/image";
 import {
   Fragment,
@@ -38,23 +34,18 @@ interface WorldChapterSectionsProps {
   onNavigate: (id: string) => void;
 }
 
-function chapterMeta(chapters: WorldChapter[], id: string) {
-  return chapters.find((chapter) => chapter.id === id)!;
+function chapterMeta(id: string) {
+  return worldChapters.find((chapter) => chapter.id === id)!;
 }
-
-/* -------------------------------------------------------------------------- */
-/* Helpers                                                                    */
-/* -------------------------------------------------------------------------- */
 
 const MONTHS = [
   "jan", "feb", "mar", "apr", "may", "jun",
   "jul", "aug", "sep", "oct", "nov", "dec",
 ];
 
-function parseMonthYear(value?: string): Date | null {
-  if (!value) return null;
+function parseMonthYear(value: string): Date | null {
   const [month, year] = value.trim().split(/\s+/);
-  const monthIndex = MONTHS.indexOf(month?.slice(0, 3).toLowerCase() ?? "");
+  const monthIndex = MONTHS.indexOf(month.slice(0, 3).toLowerCase());
   const yearNumber = Number(year);
   if (monthIndex < 0 || !Number.isFinite(yearNumber)) return null;
   return new Date(yearNumber, monthIndex, 1);
@@ -101,10 +92,10 @@ function emphasiseMetrics(text: string): ReactNode {
 
 const proficiencyStyles: Record<NonNullable<Skill["proficiency"]>, string> = {
   expert:
-    "border-accent-cta/70 bg-accent-cta/[0.07] text-accent-cta font-semibold",
+    "border-accent-cta/70 text-accent-cta font-semibold",
   proficient: "border-[var(--world-line)] bg-white/55 text-foreground font-medium",
   familiar:
-    "border-dashed border-[var(--world-line)] bg-transparent text-muted-foreground",
+    "border-dashed border-[var(--world-line)] text-muted-foreground",
 };
 
 const proficiencyLegend: {
@@ -115,10 +106,6 @@ const proficiencyLegend: {
   { key: "proficient", label: "Proficient" },
   { key: "familiar", label: "Familiar" },
 ];
-
-/* -------------------------------------------------------------------------- */
-/* Shared pieces                                                              */
-/* -------------------------------------------------------------------------- */
 
 function SectionHeader({
   id,
@@ -206,22 +193,17 @@ function CopyEmailButton({ email }: { email: string }) {
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* Sections                                                                   */
-/* -------------------------------------------------------------------------- */
-
 export function WorldChapterSections({
   currentMonth,
   reducedMotion,
   onNavigate,
 }: WorldChapterSectionsProps) {
-  const chapters = worldConfig.chapters;
-  const hero = chapterMeta(chapters, "hero");
-  const about = chapterMeta(chapters, "about");
-  const experience = chapterMeta(chapters, "experience");
-  const skills = chapterMeta(chapters, "skills");
-  const projects = chapterMeta(chapters, "projects");
-  const contact = chapterMeta(chapters, "contact");
+  const hero = chapterMeta("hero");
+  const about = chapterMeta("about");
+  const experience = chapterMeta("experience");
+  const skills = chapterMeta("skills");
+  const projects = chapterMeta("projects");
+  const contact = chapterMeta("contact");
   const featuredProjects = getFeaturedProjects();
   const currentRole = experienceEntries.find((entry) => !entry.endDate);
 
@@ -247,13 +229,13 @@ export function WorldChapterSections({
     return () => {
       clearInterval(interval);
       if (swap) clearTimeout(swap);
+      // Cleared mid-swap, the word would otherwise stay faded out.
+      setIsAnimating(false);
     };
   }, [reducedMotion]);
 
   const go = (id: string) => (event: MouseEvent<HTMLAnchorElement>) => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) {
-      return;
-    }
+    if (!isPlainClick(event)) return;
     event.preventDefault();
     onNavigate(id);
   };
@@ -281,14 +263,12 @@ export function WorldChapterSections({
 
   return (
     <>
-      {/* ------------------------------------------------------------ Hero */}
       <section
         id="hero"
         data-cam
         tabIndex={-1}
         aria-labelledby="hero-title"
-        style={{ minHeight: `${hero.scrollWeight * 100}svh` }}
-        className="world-sec relative flex flex-col justify-between overflow-hidden px-4 sm:px-6 lg:px-8"
+        className="world-sec relative flex min-h-svh flex-col justify-between overflow-hidden px-4 sm:px-6 lg:px-8"
       >
         <div className="relative z-10 mx-auto w-full max-w-7xl pt-[calc(var(--world-nav-h)+1.5rem)] lg:pt-[calc(var(--world-nav-h)+3rem)]">
           <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-16">
@@ -304,13 +284,13 @@ export function WorldChapterSections({
 
               <h1
                 id="hero-title"
-                className="mb-7 font-serif text-[clamp(2.75rem,7vw,5.75rem)] font-normal uppercase leading-[0.95] tracking-tight text-foreground"
+                className="mb-7 text-[clamp(2.75rem,7vw,5.75rem)] uppercase leading-[0.95] tracking-tight text-foreground"
               >
                 <span className="block">{personInfo.firstName}</span>
                 <span className="block">{personInfo.lastName}</span>
               </h1>
 
-              <div className="mb-7 h-px w-full bg-[var(--world-line)]" />
+              <div className="mb-7 h-px bg-[var(--world-line)]" />
 
               <p className="mb-5 font-serif text-3xl italic text-foreground sm:text-4xl lg:text-[2.75rem] lg:leading-tight">
                 {personInfo.title}
@@ -366,9 +346,8 @@ export function WorldChapterSections({
                         src={personInfo.photo.src}
                         alt={personInfo.photo.alt}
                         fill
-                        sizes="(min-width: 1024px) 384px, (min-width: 640px) 320px, 224px"
                         className="object-cover"
-                        priority
+                        preload
                       />
                       <div
                         aria-hidden="true"
@@ -411,7 +390,7 @@ export function WorldChapterSections({
             <span className="world-scroll-cue" aria-hidden="true" />
           </div>
           <div className="world-chapters-grid border-t border-[var(--world-line)] pt-5">
-            {chapters.slice(1).map((chapter, index) => (
+            {worldChapters.slice(1).map((chapter, index) => (
               <EditorialChip
                 key={chapter.id}
                 num={String(index + 1).padStart(2, "0")}
@@ -425,7 +404,6 @@ export function WorldChapterSections({
         </nav>
       </section>
 
-      {/* ----------------------------------------------------------- About */}
       <section
         id="about"
         data-cam
@@ -455,7 +433,8 @@ export function WorldChapterSections({
                       <span className="block font-serif text-3xl text-accent-cta sm:text-4xl">
                         {item.value}
                       </span>
-                      <span className="mt-2 block text-xs leading-snug text-[var(--world-bone-dim)]">
+                      {/* Already read out as the term above. */}
+                      <span aria-hidden="true" className="mt-2 block text-xs leading-snug text-[var(--world-bone-dim)]">
                         {item.label}
                       </span>
                     </dd>
@@ -465,7 +444,7 @@ export function WorldChapterSections({
             </div>
 
             <div className="world-measure space-y-6 text-[1.0625rem] leading-[1.75] text-foreground/90">
-              <DropCap>{aboutContent.paragraphs[0]}</DropCap>
+              <p className="drop-cap">{aboutContent.paragraphs[0]}</p>
               {aboutContent.paragraphs.slice(1).map((paragraph) => (
                 <p key={paragraph.slice(0, 24)}>{paragraph}</p>
               ))}
@@ -474,7 +453,6 @@ export function WorldChapterSections({
         </WorldContentSurface>
       </section>
 
-      {/* ------------------------------------------------------ Experience */}
       <section
         id="experience"
         data-cam
@@ -507,8 +485,7 @@ export function WorldChapterSections({
                       {entry.company}
                     </p>
                     <p className="mt-1 text-sm tabular-nums text-[var(--world-bone-dim)]">
-                      <time>{entry.startDate}</time> –{" "}
-                      {entry.endDate ? <time>{entry.endDate}</time> : "Present"}
+                      {entry.startDate} – {entry.endDate ?? "Present"}
                     </p>
                     <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-[var(--world-muted)]">
                       {duration ? <span>{duration}</span> : null}
@@ -568,7 +545,6 @@ export function WorldChapterSections({
         </WorldContentSurface>
       </section>
 
-      {/* ---------------------------------------------------------- Skills */}
       <section
         id="skills"
         data-cam
@@ -648,7 +624,6 @@ export function WorldChapterSections({
         </WorldContentSurface>
       </section>
 
-      {/* -------------------------------------------------------- Projects */}
       <section
         id="projects"
         data-cam
@@ -686,7 +661,7 @@ export function WorldChapterSections({
 
               return (
                 <li key={project.id}>
-                  <article className="world-card group flex h-full flex-col p-6 sm:p-7">
+                  <article className="world-card flex h-full flex-col p-6 sm:p-7">
                     <div className="mb-4 flex items-baseline justify-between gap-4">
                       <h3 className="font-serif text-2xl leading-tight text-foreground">
                         {project.title}
@@ -734,7 +709,6 @@ export function WorldChapterSections({
         </WorldContentSurface>
       </section>
 
-      {/* --------------------------------------------------------- Contact */}
       <section
         id="contact"
         data-cam
@@ -775,7 +749,13 @@ export function WorldChapterSections({
                           <span className="sr-only"> (opens in a new tab)</span>
                         )}
                       </a>
-                      <span className="mt-1 block break-all text-sm text-muted-foreground transition-colors group-hover:text-foreground sm:mt-2">
+                      <span
+                        className={cn(
+                          "mt-1 block text-sm text-muted-foreground transition-colors group-hover:text-foreground sm:mt-2",
+                          // Only the address has to break anywhere.
+                          isEmail && "break-all",
+                        )}
+                      >
                         {value}
                       </span>
                     </div>
@@ -785,7 +765,6 @@ export function WorldChapterSections({
                       </div>
                     ) : (
                       <ArrowUpRightIcon
-                        aria-hidden="true"
                         className="h-4 w-4 text-[var(--world-muted)] transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--world-accent)] sm:hidden"
                       />
                     )}

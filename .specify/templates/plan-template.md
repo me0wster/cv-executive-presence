@@ -3,7 +3,7 @@
 **Branch**: `[###-feature-name]` | **Date**: [DATE] | **Spec**: [link]
 **Input**: Feature specification from `/specs/[###-feature-name]/spec.md`
 
-**Note**: This template is filled in by the `/speckit.plan` command. See `.specify/templates/commands/plan.md` for the execution workflow.
+**Note**: This template is filled in by the `/speckit.plan` command. See `.claude/commands/speckit.plan.md` for the execution workflow.
 
 ## Summary
 
@@ -33,11 +33,7 @@
 
 Validate against `.specify/memory/constitution.md`:
 
-- [ ] **Terminal Aesthetic First**: Does this feature preserve the terminal/CLI aesthetic? (monospace fonts, Catppuccin colors, keyboard-driven)
-- [ ] **Component-Driven Architecture**: Is this implemented as independent, reusable components following `[Section]Section` pattern?
-- [ ] **Keyboard-First Interaction**: Are all interactions achievable via keyboard? Are commands added to help system?
-- [ ] **Theme Flexibility**: Does this work across all four Catppuccin themes? Uses CSS custom properties?
-- [ ] **Content as Code**: Is content maintained as typed TypeScript objects within components?
+- [ ] Follows the principles in `.specify/memory/constitution.md` and the conventions in `CLAUDE.md`
 
 **Violations Requiring Justification**: [List any principle violations and why they're necessary]
 

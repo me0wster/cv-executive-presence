@@ -48,10 +48,6 @@ function project(lon, lat) {
 /** Everything outside this is dropped (metres, in the turned frame). */
 const EXTENT = { x0: -9000, x1: 9000, y0: -16000, y1: 16000 };
 
-/* -------------------------------------------------------------------------- */
-/* Downloads                                                                  */
-/* -------------------------------------------------------------------------- */
-
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function cached(name, request) {
@@ -66,13 +62,16 @@ async function cached(name, request) {
       const text = await response.text();
       const json = JSON.parse(text);
       if (!response.ok) throw new Error(text.slice(0, 300));
+      // Overpass answers 200 with whatever it has when a query times out.
+      if (json.remark?.includes("runtime error")) throw new Error(json.remark);
       writeFileSync(file, text);
       console.log(` ${(text.length / 1e6).toFixed(1)} MB`);
       return json;
     } catch (error) {
       const wait = 8 * 2 ** attempt;
-      console.log(` failed (${String(error.message).slice(0, 80)}), retrying in ${wait}s`);
-      await sleep(wait * 1000);
+      const last = attempt === 4;
+      console.log(` failed (${String(error.message).slice(0, 80)})${last ? "" : `, retrying in ${wait}s`}`);
+      if (!last) await sleep(wait * 1000);
     }
   }
   throw new Error(`Could not download ${name}`);
@@ -95,10 +94,6 @@ async function overpass(name, query) {
   });
   return result.elements;
 }
-
-/* -------------------------------------------------------------------------- */
-/* Geometry                                                                   */
-/* -------------------------------------------------------------------------- */
 
 function signedArea(ring) {
   let sum = 0;
@@ -233,7 +228,8 @@ function toRectangles(ring, maxCuts) {
     const box = bounds(piece);
     const size = boxArea(box);
     const filled = area(piece);
-    if (filled < 4) return;
+    // Drops slivers left by the cuts. A whole part this small is a real spire.
+    if (filled < (cuts < maxCuts ? 4 : 0.1)) return;
     if (cuts > 0 && filled / size < 0.82 && filled > 120) {
       let best = null;
       for (const axis of [0, 1]) {
@@ -341,10 +337,6 @@ function outerRings(element) {
   return stitch(outers, true).map((line) => line.map((p) => project(p.lon, p.lat)));
 }
 
-/* -------------------------------------------------------------------------- */
-/* Materials and colours                                                      */
-/* -------------------------------------------------------------------------- */
-
 const KIND = { glass: 0, stone: 1, brick: 2, brownstone: 3, plain: 4 };
 
 /** Used where no colour is recorded. */
@@ -383,7 +375,7 @@ function tameColour(hex) {
 }
 
 /** A repeatable 0–1 value from a number, so rebuilding gives the same city. */
-function hash(seed, salt = 0) {
+function hash(seed, salt) {
   let t = (Math.imul(seed | 0, 0x9e3779b1) ^ Math.imul(salt + 1, 0x85ebca6b)) >>> 0;
   t = Math.imul(t ^ (t >>> 15), t | 1);
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
@@ -691,7 +683,12 @@ for (const part of looseParts) {
   if (!line) throw new Error("New Jersey's coastline was not found");
   const shore = simplify(line.map((p) => project(p.lon, p.lat)), 12);
   // The stretch that faces Manhattan, from the Kill van Kull to the north.
-  const facing = shore.filter(([, y]) => y > -13500 && y < 17000);
+  let facing = shore.filter(([, y]) => y > -13500 && y < 17000);
+  // Where the tidal Hudson ends, the coastline jumps east across it and runs
+  // back down the far bank. New Jersey stops at that jump.
+  const crossing = facing.findIndex((p, i) => i > 0 && p[0] - facing[i - 1][0] > 1000);
+  if (crossing < 0) throw new Error("The coastline's crossing of the Hudson was not found");
+  facing = facing.slice(0, crossing);
   const first = facing[0];
   const last = facing[facing.length - 1];
   const west = -16000;
@@ -729,7 +726,7 @@ for (const element of green) {
       const [x, y] = centroid(ring);
       if (onManhattan.find(x, y)) parkRings.push({ points: simplify(ring, 4), size, name: tags.name });
     } else if (tags.natural === "water" && size > 600) {
-      waterRings.push({ points: simplify(ring, 2.5), size, name: tags.name });
+      waterRings.push({ points: simplify(ring, 2.5), name: tags.name, river: tags.water === "river" });
     } else if ((tags.leisure === "pitch" || tags.landuse === "grass") && size > 1800) {
       clearings.push({ ring });
     }
@@ -750,7 +747,8 @@ const trees = [];
       serial += 1;
       const x = b.x0 + hash(serial, 7) * (b.x1 - b.x0);
       const y = b.y0 + hash(serial, 8) * (b.y1 - b.y0);
-      if (!inside(x, y, park.points) || clear.find(x, y) || index.find(x, y)) continue;
+      // Some parks take in open water, so trees also need land under them.
+      if (!inside(x, y, park.points) || !onManhattan.find(x, y) || clear.find(x, y) || index.find(x, y)) continue;
       trees.push([x, y, 1]);
       planted += 1;
     }
@@ -774,6 +772,8 @@ for (const { geometry, properties } of streetLines.features) {
     const points = simplify(line.map(([lon, lat]) => project(lon, lat)), 3);
     for (let i = 1; i < points.length; i += 1) {
       const [a, b] = [points[i - 1], points[i]];
+      // Streets are flat, so stretches that bridge the water are left out.
+      if (!onManhattan.find((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) continue;
       if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 4) streets.push([...a, ...b, width]);
     }
   }
@@ -787,7 +787,7 @@ const bridges = [
   { name: "Manhattan Bridge", mid: [-73.99069, 40.70735], to: [-73.98755, 40.70098], span: 448, half: [820, 760], tower: 102, deck: 41, width: 36 },
   { name: "Williamsburg Bridge", mid: [-73.97236, 40.71375], to: [-73.96160, 40.71025], span: 488, half: [1000, 960], tower: 94, deck: 41, width: 36 },
   { name: "Queensboro Bridge", mid: [-73.95430, 40.75690], to: [-73.94065, 40.75078], span: 360, half: [640, 900], tower: 106, deck: 41, width: 30 },
-  { name: "George Washington Bridge", mid: [-73.95270, 40.85170], to: [-73.96295, 40.85403], span: 1067, half: [780, 730], tower: 184, deck: 65, width: 36 },
+  { name: "George Washington Bridge", mid: [-73.95270, 40.85170], to: [-73.96295, 40.85403], span: 1067, half: [1300, 1300], tower: 184, deck: 65, width: 36 },
 ].map(({ mid, to, ...rest }) => {
   const [x, y] = project(...mid);
   const [tx, ty] = project(...to);
@@ -822,8 +822,7 @@ const finalBoxes = boxes.filter((box) => {
 /* Pack                                                                       */
 /* -------------------------------------------------------------------------- */
 
-// Neighbours next to each other: compresses better, and the runtime cuts the
-// list into chunks for culling.
+// Neighbours next to each other: compresses better.
 const order = (y, x) => Math.floor(-y / 150) * 100000 + x;
 finalBoxes.sort((a, b) => order(a.y, a.x) - order(b.y, b.x));
 trees.sort((a, b) => order(a[1], a[0]) - order(b[1], b[0]));
@@ -867,7 +866,9 @@ const palette = (() => {
 landRings.sort((a, b) => Number(b.manhattan) - Number(a.manhattan));
 const land = ringColumns(landRings);
 const park = ringColumns(parkRings);
-const water = ringColumns(waterRings);
+// Lakes and ponds only. The rivers are the harbour floor showing between the
+// land outlines; drawn on top, their shapes covered the piers.
+const water = ringColumns(waterRings.filter((w) => !w.river));
 
 const columns = {
   boxX: u16(finalBoxes.map((b) => qx(b.x))),
@@ -925,7 +926,6 @@ const header = Buffer.from(
 const length = Buffer.alloc(4);
 length.writeUInt32LE(header.length);
 const packed = gzipSync(Buffer.concat([length, header, ...chunks]), { level: 9 });
-mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, packed);
 
 console.log(`  ${footprints.length} footprints, ${withParts} of them with surveyed parts; ${jerseyCount} in New Jersey`);

@@ -1,5 +1,3 @@
-"use client";
-
 import { CheckIcon } from "@/components/world/ui/icons";
 import { getTheme, themes, type ThemeId } from "@/lib/theme/themes";
 import { useTheme } from "@/lib/theme/use-theme";
@@ -37,7 +35,7 @@ export function ThemeSwitcher({
     checked?.focus();
   }, [open]);
 
-  // Close on Escape or when clicking/tapping outside.
+  // Close on Escape, or when a tap or focus lands outside.
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
@@ -46,16 +44,18 @@ export function ThemeSwitcher({
         buttonRef.current?.focus();
       }
     };
-    const onPointer = (event: PointerEvent) => {
+    const onOutside = (event: Event) => {
       if (!wrapperRef.current?.contains(event.target as Node)) {
         onOpenChange(false);
       }
     };
     window.addEventListener("keydown", onKey);
-    window.addEventListener("pointerdown", onPointer);
+    window.addEventListener("pointerdown", onOutside);
+    window.addEventListener("focusin", onOutside);
     return () => {
       window.removeEventListener("keydown", onKey);
-      window.removeEventListener("pointerdown", onPointer);
+      window.removeEventListener("pointerdown", onOutside);
+      window.removeEventListener("focusin", onOutside);
     };
   }, [open, onOpenChange]);
 
@@ -160,7 +160,6 @@ function ThemeOption({
         </span>
       </span>
       <CheckIcon
-        aria-hidden="true"
         className={cn(
           "h-4 w-4 shrink-0 text-[var(--world-accent)] transition-opacity",
           checked ? "opacity-100" : "opacity-0",

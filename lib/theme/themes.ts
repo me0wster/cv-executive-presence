@@ -32,7 +32,7 @@ export interface SceneColors {
   groundLight: string;
   particles: string;
   wisps: string;
-  /** Top of the sky; the horizon is `background`, so it meets the fog. */
+  /** Top of the sky; the horizon is `background`, so it meets the haze. */
   zenith: string;
   /** Glow around the low sun. */
   sun: string;
@@ -44,7 +44,7 @@ export interface SceneColors {
 }
 
 /** Colours of the bold (deep, light-on-dark) hero and contact panels. */
-export interface BlockColors {
+interface BlockColors {
   /** Gradient start (top left, the lightest point of the panel). */
   from: string;
   /** Gradient end (bottom right). */
@@ -57,7 +57,7 @@ export interface BlockColors {
   accentForeground: string;
 }
 
-export interface ThemeDefinition {
+interface ThemeDefinition {
   id: ThemeId;
   name: string;
   category: string;
@@ -191,19 +191,13 @@ export const themes: ThemeDefinition[] = [
   },
 ];
 
-export const themeIds = themes.map((theme) => theme.id);
-
 export function isThemeId(value: unknown): value is ThemeId {
-  return typeof value === "string" && (themeIds as string[]).includes(value);
+  return themes.some((theme) => theme.id === value);
 }
 
-export function getTheme(id: string | null | undefined): ThemeDefinition {
+export function getTheme(id: ThemeId): ThemeDefinition {
   return themes.find((theme) => theme.id === id) ?? themes[0];
 }
-
-/* -------------------------------------------------------------------------- */
-/* Colour helpers                                                             */
-/* -------------------------------------------------------------------------- */
 
 function toRgb(hex: string): [number, number, number] {
   const value = hex.replace("#", "");
@@ -221,7 +215,7 @@ function toHex([r, g, b]: [number, number, number]): string {
     .toUpperCase()}`;
 }
 
-/** Linear sRGB mix: `amount` 0 → a, 1 → b. */
+/** Same as CSS `color-mix(in srgb)`: `amount` 0 → a, 1 → b. */
 export function mix(a: string, b: string, amount: number): string {
   const ca = toRgb(a);
   const cb = toRgb(b);
@@ -306,10 +300,6 @@ export function getSceneColors(theme: ThemeDefinition): SceneColors {
   return { ...derived, ...theme.scene };
 }
 
-/* -------------------------------------------------------------------------- */
-/* CSS + pre-paint script                                                     */
-/* -------------------------------------------------------------------------- */
-
 function themeVariables(theme: ThemeDefinition): string {
   const [, s1, s2, s3, s4] = theme.stops;
   const block = getBlockColors(theme);
@@ -340,6 +330,8 @@ export function buildThemeCss(): string {
   return themes
     .map(
       (theme) =>
+        // The first rule tints the page behind the app (seen when overscrolling).
+        `:root[data-theme="${theme.id}"]{--background:${theme.ink}}\n` +
         `:root[data-theme="${theme.id}"] .scroll-world-root{${themeVariables(theme)}}`,
     )
     .join("\n");
@@ -353,7 +345,5 @@ export function buildThemeInitScript(): string {
   const inks = Object.fromEntries(themes.map((theme) => [theme.id, theme.ink]));
   return `(function(){try{var t=${JSON.stringify(inks)};var s=localStorage.getItem(${JSON.stringify(
     THEME_STORAGE_KEY,
-  )});var id=s&&t[s]?s:${JSON.stringify(DEFAULT_THEME)};document.documentElement.dataset.theme=id;var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",t[id]);}catch(e){document.documentElement.dataset.theme=${JSON.stringify(
-    DEFAULT_THEME,
-  )};}})();`;
+  )});var id=s&&t[s]?s:${JSON.stringify(DEFAULT_THEME)};document.documentElement.dataset.theme=id;var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",t[id]);}catch(e){}})();`;
 }

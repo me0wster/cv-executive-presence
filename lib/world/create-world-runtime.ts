@@ -6,7 +6,7 @@ import { interpolateWorldState } from "@/lib/world/world-state";
 import { worldConfig } from "@/lib/world/world-config";
 import type { ScrollProgressState, WorldRuntimeHandles } from "@/lib/world/types";
 
-export interface CreateWorldRuntimeOptions {
+interface CreateWorldRuntimeOptions {
   canvas: HTMLCanvasElement;
   colors: SceneColors;
 }
@@ -30,6 +30,9 @@ export function createWorldRuntime(
   let targetPointerX = 0;
   let targetPointerY = 0;
   let activityUntil = 0;
+  let colors = options.colors;
+  /** The scroll position the camera was last drawn at. */
+  let drawnSmooth = 0;
   let progress: ScrollProgressState = {
     smooth: 0,
     smoothIndex: 0,
@@ -42,17 +45,11 @@ export function createWorldRuntime(
 
   const renderer = new THREE.WebGLRenderer({
     canvas: options.canvas,
-    antialias: quality.dpr >= 1.25,
-    alpha: false,
-    powerPreference: "default",
+    // Keeps parks off the water (see city.ts).
+    stencil: true,
   });
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1;
   renderer.shadowMap.enabled = shadowsEnabled;
-  if (shadowsEnabled) {
-    renderer.shadowMap.type = THREE.PCFShadowMap;
-  }
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(chapters[0].camera.fov, 1, 0.35, 620);
@@ -72,6 +69,12 @@ export function createWorldRuntime(
   let perfScale = 1;
   let perfAcc = 0;
   let perfCount = 0;
+  let perfRaised = false;
+  /** Times a raise had to be taken back. */
+  let perfSwings = 0;
+  let drawnFrames = 0;
+  /** The display's own frame interval, as far as it has been seen. */
+  let shortestFrame = Infinity;
   let frame = 0;
   let hidden = false;
   // Nothing renders until every shader is compiled (see prepare()).
@@ -95,7 +98,6 @@ export function createWorldRuntime(
     if (hidden) {
       cancelAnimationFrame(frame);
       frame = 0;
-      lastTime = 0;
       return;
     }
     wake();
@@ -103,7 +105,7 @@ export function createWorldRuntime(
 
   document.addEventListener("visibilitychange", onVisibilityChange);
 
-  function resize() {
+  function applySize() {
     const width = window.innerWidth;
     const height = window.innerHeight;
     const dpr = Math.min(window.devicePixelRatio || 1, quality.dpr) * perfScale;
@@ -113,19 +115,22 @@ export function createWorldRuntime(
     camera.updateProjectionMatrix();
   }
 
-  function applyWorldState(
-    state = interpolateWorldState(chapters, progress.smooth)
-  ) {
+  // Resizing clears the canvas, so an idle scene has to be drawn again.
+  function resize() {
+    applySize();
+    wake();
+  }
+
+  function applyWorldState() {
+    const state = interpolateWorldState(chapters, progress.smooth);
     world.setHaze(state.fog);
     world.setWindowGlow(state.windows);
     // A strong low sun against a cool, softer sky fill: golden-hour contrast.
     world.keyLight.intensity = 1.8 * state.key;
     world.fillLight.intensity = 0.28 + state.practicals * 0.2;
-    const particleMaterial = world.particles.material as THREE.PointsMaterial;
     // Kept faint: a hint of dust in the low sun, not snow.
-    particleMaterial.opacity = 0.05 + state.particles * 0.12;
-    const wispMaterial = world.wisps.material as THREE.PointsMaterial;
-    wispMaterial.opacity = 0.03 + state.particles * 0.08;
+    world.particles.material.opacity = 0.05 + state.particles * 0.12;
+    world.wisps.material.opacity = 0.03 + state.particles * 0.08;
   }
 
   function updateWisps(dt: number) {
@@ -149,6 +154,8 @@ export function createWorldRuntime(
 
   function renderFrame(dt: number) {
     clock += dt;
+    drawnSmooth = progress.smooth;
+    drawnFrames += 1;
     cameraRig.apply(progress.smooth, {
       x: targetPointerX,
       y: targetPointerY,
@@ -158,7 +165,6 @@ export function createWorldRuntime(
       const elapsed = (performance.now() - riseStart) / RISE_MS;
       world.setRise(elapsed, camera);
       if (elapsed >= 1) riseStart = 0;
-      else activityUntil = performance.now() + ACTIVITY_MS;
     }
     updateWisps(dt);
     world.beforeRender(camera);
@@ -166,11 +172,6 @@ export function createWorldRuntime(
   }
 
   function tick(now: number) {
-    if (!running || hidden) {
-      frame = 0;
-      return;
-    }
-
     const raw = lastTime ? (now - lastTime) / 1000 : 0;
     const dt = Math.min(raw || 1 / 60, 0.05);
     lastTime = now;
@@ -181,37 +182,60 @@ export function createWorldRuntime(
     const pointerAnimating =
       Math.abs(targetPointerX - pointerX) > POINTER_EPS ||
       Math.abs(targetPointerY - pointerY) > POINTER_EPS;
-    const active = performance.now() < activityUntil || pointerAnimating;
+    const active =
+      performance.now() < activityUntil || pointerAnimating || riseStart !== 0;
 
     if (active) {
+      // Before drawing: a change of resolution clears the canvas.
+      adaptQuality(raw);
       renderFrame(dt);
-
-      if (frame > 120) {
-        perfAcc += raw;
-        perfCount += 1;
-        if (perfCount >= 40 || perfAcc > 0.9) {
-          const avg = perfAcc / perfCount;
-          perfAcc = 0;
-          perfCount = 0;
-          if (avg > 0.023 && perfScale > 0.5) {
-            perfScale = Math.max(0.5, perfScale * (avg > 0.05 ? 0.64 : 0.85));
-            resize();
-          } else if (avg < 0.0138 && perfScale < 1) {
-            perfScale = Math.min(1, perfScale + 0.08);
-            resize();
-          }
-        }
-      }
-    }
-
-    if (active || pointerAnimating) {
       frame = requestAnimationFrame(tick);
     } else {
       frame = 0;
     }
   }
 
-  resize();
+  /** Trades resolution for frame rate, once the page has settled. */
+  function adaptQuality(raw: number) {
+    // The first frame after a pause has no interval to measure.
+    if (!raw) return;
+    shortestFrame = Math.min(shortestFrame, raw);
+    if (drawnFrames <= 120) return;
+    perfAcc += raw;
+    perfCount += 1;
+    if (perfCount < 40 && perfAcc <= 0.9) return;
+
+    const avg = perfAcc / perfCount;
+    perfAcc = 0;
+    perfCount = 0;
+    if (avg > 0.023 && perfScale > 0.5) {
+      perfScale = Math.max(0.5, perfScale * (avg > 0.05 ? 0.64 : 0.85));
+      if (perfRaised) perfSwings += 1;
+      perfRaised = false;
+      applySize();
+    } else if (
+      // Headroom means keeping up with this display, which may be 60 Hz. Stop
+      // raising after a few swings, or the resolution would never settle.
+      avg < Math.max(0.0138, shortestFrame * 1.15) &&
+      perfScale < 1 &&
+      perfSwings < 3
+    ) {
+      perfRaised = true;
+      perfScale = Math.min(1, perfScale + 0.08);
+      applySize();
+    }
+  }
+
+  // three restores its own state after a lost context; the sky that was baked
+  // into the environment map has to be made again.
+  function onContextRestored() {
+    world.setColors(colors);
+    wake();
+  }
+
+  options.canvas.addEventListener("webglcontextrestored", onContextRestored);
+
+  applySize();
   world
     .prepare(camera)
     .catch(() => {
@@ -234,14 +258,17 @@ export function createWorldRuntime(
     resize,
     update(nextProgress: ScrollProgressState) {
       const smoothChanged =
-        Math.abs(nextProgress.smooth - progress.smooth) > SMOOTH_EPS;
+        // Against what is on screen, not the last value received: slow scrolling
+        // moves in steps smaller than the threshold.
+        Math.abs(nextProgress.smooth - drawnSmooth) > SMOOTH_EPS;
       const indexChanged =
         nextProgress.smoothIndex !== progress.smoothIndex ||
         nextProgress.smoothNext !== progress.smoothNext;
       progress = nextProgress;
       if (smoothChanged || indexChanged) wake();
     },
-    setColors(colors: SceneColors) {
+    setColors(next: SceneColors) {
+      colors = next;
       world.setColors(colors);
       wake();
     },
@@ -260,8 +287,8 @@ export function createWorldRuntime(
       cancelAnimationFrame(frame);
       frame = 0;
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      options.canvas.removeEventListener("webglcontextrestored", onContextRestored);
       world.dispose();
-      cameraRig.dispose();
       renderer.dispose();
       scene.clear();
     },

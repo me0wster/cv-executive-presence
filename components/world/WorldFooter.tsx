@@ -1,5 +1,3 @@
-"use client";
-
 import {
   ArrowUpIcon,
   GitHubIcon,
@@ -7,10 +5,11 @@ import {
   MailIcon,
 } from "@/components/world/ui/icons";
 import { personInfo } from "@/lib/data/person";
+import { isPlainClick } from "@/lib/utils";
 
 interface WorldFooterProps {
   year: string;
-  onNavigate: (index: number) => void;
+  onNavigate: (id: string) => void;
 }
 
 const MAP_CREDITS = [
@@ -79,14 +78,18 @@ export function WorldFooter({ year, onNavigate }: WorldFooterProps) {
             );
           })}
           <span className="mx-2 h-5 w-px bg-[var(--world-line)]" aria-hidden="true" />
-          <button
-            type="button"
-            onClick={() => onNavigate(0)}
+          <a
+            href="#hero"
+            onClick={(event) => {
+              if (!isPlainClick(event)) return;
+              event.preventDefault();
+              onNavigate("hero");
+            }}
             className="world-focus group flex h-10 items-center gap-2 rounded-full px-3 text-[11px] uppercase tracking-[0.2em] text-[var(--world-bone-dim)] transition-colors hover:text-[var(--world-bone)]"
           >
             Back to top
             <ArrowUpIcon className="h-3.5 w-3.5 transition-transform group-hover:-translate-y-0.5" />
-          </button>
+          </a>
         </div>
       </div>
     </footer>

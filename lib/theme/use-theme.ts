@@ -1,5 +1,3 @@
-"use client";
-
 import {
   DEFAULT_THEME,
   THEME_STORAGE_KEY,
@@ -7,7 +5,7 @@ import {
   isThemeId,
   type ThemeId,
 } from "@/lib/theme/themes";
-import { useCallback, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 const listeners = new Set<() => void>();
 
@@ -31,7 +29,7 @@ function subscribe(listener: () => void) {
   };
 }
 
-export function applyTheme(id: ThemeId, { persist = true } = {}) {
+function applyTheme(id: ThemeId, { persist = true } = {}) {
   const root = document.documentElement;
   if (root.dataset.theme !== id) root.dataset.theme = id;
 
@@ -51,6 +49,5 @@ export function applyTheme(id: ThemeId, { persist = true } = {}) {
 /** Current theme id plus a setter. Server render always uses the default. */
 export function useTheme(): [ThemeId, (id: ThemeId) => void] {
   const theme = useSyncExternalStore(subscribe, readTheme, () => DEFAULT_THEME);
-  const setTheme = useCallback((id: ThemeId) => applyTheme(id), []);
-  return [theme, setTheme];
+  return [theme, applyTheme];
 }

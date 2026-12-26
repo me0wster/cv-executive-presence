@@ -7,7 +7,7 @@ export const personInfo: PersonInfo = {
   tagline:
     "Scaling DevEx and DevOps in Engineering Teams with AI powered solutions",
   animatedSkills: [
-    "Engineering Leader",
+    "Engineering Leadership",
     "DevOps",
     "Platform Engineering",
     "Developer Experience",

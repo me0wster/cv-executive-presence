@@ -7,7 +7,7 @@ import { createSky, SUN_DIRECTION } from "@/lib/world/scene/sky";
 import type { ScrollWorldScene } from "@/lib/world/scene/types";
 import { createWaterMaterial } from "@/lib/world/scene/water";
 
-export interface BuildExecutivePresenceWorldOptions {
+interface BuildExecutivePresenceWorldOptions {
   particleScale?: number;
   colors: SceneColors;
   isMobile?: boolean;
@@ -46,7 +46,6 @@ export function buildExecutivePresenceWorld(
   let colors = options.colors;
   const uniforms = createWorldUniforms(colors.background, colors.sun);
   const root = new THREE.Group();
-  root.name = "executive-presence";
 
   const shadows = (options.shadowMapSize ?? 0) > 0;
 
@@ -74,7 +73,7 @@ export function buildExecutivePresenceWorld(
 
   // The sun. Its shadow camera follows the view (see beforeRender), so a
   // single shadow map covers what is on screen.
-  const keyLight = new THREE.DirectionalLight(options.colors.keyLight, 1.15);
+  const keyLight = new THREE.DirectionalLight(options.colors.keyLight);
   keyLight.position.copy(SUN_DIRECTION).multiplyScalar(60);
   keyLight.castShadow = shadows;
   if (shadows) {
@@ -94,8 +93,7 @@ export function buildExecutivePresenceWorld(
   scene.add(keyLight.target);
   const fillLight = new THREE.HemisphereLight(
     options.colors.skyLight,
-    options.colors.groundLight,
-    0.65
+    options.colors.groundLight
   );
 
   // Light-space axes, for snapping the shadow camera to whole texels so
@@ -114,7 +112,7 @@ export function buildExecutivePresenceWorld(
       key: "dust",
     });
   const particles = new THREE.Points(
-    scatter(Math.max(90, Math.round(520 * particleScale)), (p, i) => {
+    scatter(Math.round(520 * particleScale), (p, i) => {
       p[i] = ROUTE.x + (Math.random() - 0.5) * 30;
       p[i + 1] = 1 + Math.random() * 16;
       p[i + 2] = ROUTE.north + Math.random() * routeLength;
@@ -143,7 +141,6 @@ export function buildExecutivePresenceWorld(
   ];
 
   return {
-    root,
     keyLight,
     fillLight,
     particles,
@@ -192,7 +189,7 @@ export function buildExecutivePresenceWorld(
         // Without the city there is still the harbour and the sky.
         console.warn("The city could not be loaded", error);
       }
-      if (!renderer) return;
+      if (!renderer || disposed) return;
       scene.environment = sky.bake();
       // The environment map changes every material's shader, so compile
       // after baking.

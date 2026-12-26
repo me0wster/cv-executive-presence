@@ -1,18 +1,15 @@
-"use client";
-
-import { worldConfig } from "@/lib/world/world-config";
-import { cn } from "@/lib/utils";
+import { worldChapters as chapters } from "@/lib/world/chapters";
+import { cn, isPlainClick } from "@/lib/utils";
 
 interface WorldChapterRailProps {
   activeChapter: number;
-  onNavigate: (index: number) => void;
+  onNavigate: (id: string) => void;
 }
 
 export function WorldChapterRail({
   activeChapter,
   onNavigate,
 }: WorldChapterRailProps) {
-  const chapters = worldConfig.chapters;
   // The hero already shows the full chapter index, so the rail only appears
   // once the reader has moved into the content (and never overlaps the portrait).
   const visible = activeChapter > 0;
@@ -30,11 +27,15 @@ export function WorldChapterRail({
         const isActive = activeChapter === index;
         const isPast = index < activeChapter;
         return (
-          <button
+          <a
             key={chapter.id}
-            type="button"
+            href={`#${chapter.id}`}
             tabIndex={visible ? 0 : -1}
-            onClick={() => onNavigate(index)}
+            onClick={(event) => {
+              if (!isPlainClick(event)) return;
+              event.preventDefault();
+              onNavigate(chapter.id);
+            }}
             className="world-focus group flex h-7 items-center justify-end gap-3 rounded-sm"
             aria-label={`Go to ${chapter.label}`}
             aria-current={isActive ? "location" : undefined}
@@ -55,13 +56,13 @@ export function WorldChapterRail({
               className={cn(
                 "h-2 w-2 rounded-full border transition-all duration-300",
                 isActive
-                  ? "scale-125 border-[var(--world-brass)] bg-[var(--world-brass)] shadow-[0_0_10px_var(--world-brass)]"
+                  ? "scale-125 border-[var(--world-accent)] bg-[var(--world-accent)] shadow-[0_0_10px_var(--world-accent)]"
                   : isPast
-                    ? "border-[var(--world-brass)]/50 bg-[var(--world-brass)]/30"
+                    ? "border-[var(--world-accent)]/50 bg-[var(--world-accent)]/30"
                     : "border-[var(--world-bone-dim)]/40 group-hover:border-[var(--world-bone)]",
               )}
             />
-          </button>
+          </a>
         );
       })}
     </nav>

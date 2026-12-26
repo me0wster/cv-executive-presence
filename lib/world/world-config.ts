@@ -2,7 +2,7 @@ import { buildExecutivePresenceWorld } from "@/lib/world/scene/build-executive-p
 import { worldChapters } from "@/lib/world/chapters";
 import type { QualityProfile } from "@/lib/world/types";
 
-export const worldQuality = {
+const worldQuality = {
   mobile: {
     dpr: 1,
     shadows: 0,
@@ -20,7 +20,3 @@ export const worldConfig = {
   quality: worldQuality,
   buildWorld: buildExecutivePresenceWorld,
 } as const;
-
-export function getChapterIndex(id: string): number {
-  return worldChapters.findIndex((chapter) => chapter.id === id);
-}
