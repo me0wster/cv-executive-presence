@@ -18,9 +18,9 @@ import { aboutContent, personInfo } from "@/lib/data/person";
 import { getFeaturedProjects } from "@/lib/data/projects";
 import { skillCategories } from "@/lib/data/skills";
 import type { ExperienceEntry, Skill } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { cn, isPlainClick } from "@/lib/utils";
+import { worldChapters } from "@/lib/world/chapters";
 import type { WorldChapter } from "@/lib/world/types";
-import { worldConfig } from "@/lib/world/world-config";
 import Image from "next/image";
 import {
   Fragment,
@@ -101,7 +101,7 @@ function emphasiseMetrics(text: string): ReactNode {
 
 const proficiencyStyles: Record<NonNullable<Skill["proficiency"]>, string> = {
   expert:
-    "border-accent-cta/70 bg-accent-cta/[0.07] text-accent-cta font-semibold",
+    "border-accent-cta/70 text-accent-cta font-semibold",
   proficient: "border-[var(--world-line)] bg-white/55 text-foreground font-medium",
   familiar:
     "border-dashed border-[var(--world-line)] bg-transparent text-muted-foreground",
@@ -215,7 +215,7 @@ export function WorldChapterSections({
   reducedMotion,
   onNavigate,
 }: WorldChapterSectionsProps) {
-  const chapters = worldConfig.chapters;
+  const chapters = worldChapters;
   const hero = chapterMeta(chapters, "hero");
   const about = chapterMeta(chapters, "about");
   const experience = chapterMeta(chapters, "experience");
@@ -247,13 +247,13 @@ export function WorldChapterSections({
     return () => {
       clearInterval(interval);
       if (swap) clearTimeout(swap);
+      // Cleared mid-swap, the word would otherwise stay faded out.
+      setIsAnimating(false);
     };
   }, [reducedMotion]);
 
   const go = (id: string) => (event: MouseEvent<HTMLAnchorElement>) => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) {
-      return;
-    }
+    if (!isPlainClick(event)) return;
     event.preventDefault();
     onNavigate(id);
   };
@@ -455,7 +455,8 @@ export function WorldChapterSections({
                       <span className="block font-serif text-3xl text-accent-cta sm:text-4xl">
                         {item.value}
                       </span>
-                      <span className="mt-2 block text-xs leading-snug text-[var(--world-bone-dim)]">
+                      {/* Already read out as the term above. */}
+                      <span aria-hidden="true" className="mt-2 block text-xs leading-snug text-[var(--world-bone-dim)]">
                         {item.label}
                       </span>
                     </dd>
@@ -507,8 +508,7 @@ export function WorldChapterSections({
                       {entry.company}
                     </p>
                     <p className="mt-1 text-sm tabular-nums text-[var(--world-bone-dim)]">
-                      <time>{entry.startDate}</time> –{" "}
-                      {entry.endDate ? <time>{entry.endDate}</time> : "Present"}
+                      {entry.startDate} – {entry.endDate ?? "Present"}
                     </p>
                     <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-[var(--world-muted)]">
                       {duration ? <span>{duration}</span> : null}
@@ -775,7 +775,13 @@ export function WorldChapterSections({
                           <span className="sr-only"> (opens in a new tab)</span>
                         )}
                       </a>
-                      <span className="mt-1 block break-all text-sm text-muted-foreground transition-colors group-hover:text-foreground sm:mt-2">
+                      <span
+                        className={cn(
+                          "mt-1 block text-sm text-muted-foreground transition-colors group-hover:text-foreground sm:mt-2",
+                          // Only the address has to break anywhere.
+                          isEmail && "break-all",
+                        )}
+                      >
                         {value}
                       </span>
                     </div>

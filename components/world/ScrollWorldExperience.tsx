@@ -5,8 +5,8 @@ import { WorldChapterSections } from "@/components/world/WorldChapterSections";
 import { MapCredits, WorldFooter } from "@/components/world/WorldFooter";
 import { WorldNav } from "@/components/world/WorldNav";
 import { createScrollConductor } from "@/lib/world/scroll-conductor";
+import { worldChapters } from "@/lib/world/chapters";
 import type { ScrollProgressState } from "@/lib/world/types";
-import { getChapterIndex, worldConfig } from "@/lib/world/world-config";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -42,11 +42,16 @@ export function ScrollWorldExperience({
   >(null);
   const latestProgressRef = useRef<ScrollProgressState>(initialProgress);
   const [activeChapter, setActiveChapter] = useState(0);
-  const [reducedMotion, setReducedMotion] = useState(false);
+  // Null until the preference has been read, so the 3D code is never fetched
+  // for someone who does not want motion.
+  const [motionPreference, setReducedMotion] = useState<boolean | null>(null);
+  const reducedMotion = motionPreference === true;
+  const [sceneFailed, setSceneFailed] = useState(false);
   // Panels hidden to show the city. Not remembered, so a visit never starts on
-  // what looks like an empty page. Without motion there is no city to show.
+  // what looks like an empty page. Without motion or WebGL there is no city.
   const [cityViewOn, setCityView] = useState(false);
-  const cityView = cityViewOn && !reducedMotion;
+  const hasCity = !reducedMotion && !sceneFailed;
+  const cityView = cityViewOn && hasCity;
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -86,7 +91,7 @@ export function ScrollWorldExperience({
   // Kept separate from the camera anchors (which sit at section centres) so the
   // nav highlights the section whose content is actually on screen.
   useEffect(() => {
-    const sections = worldConfig.chapters
+    const sections = worldChapters
       .map((chapter) => document.getElementById(chapter.id))
       .filter((el): el is HTMLElement => Boolean(el));
     if (!sections.length) return;
@@ -125,26 +130,22 @@ export function ScrollWorldExperience({
   }, []);
 
   const navigateToChapter = useCallback(
-    (target: string | number) => {
-      const index =
-        typeof target === "number" ? target : getChapterIndex(String(target));
-      if (index < 0) return;
+    (id: string) => {
       // Bring the panels back first: a hidden section cannot take focus.
       flushSync(() => setCityView(false));
-      const id = worldConfig.chapters[index].id;
       const behavior: ScrollBehavior = reducedMotion ? "auto" : "smooth";
+      const section = document.getElementById(id);
 
-      if (index === 0) {
+      if (id === worldChapters[0].id) {
         window.scrollTo({ top: 0, behavior });
-        history.replaceState(null, "", window.location.pathname);
+        history.replaceState(null, "", window.location.pathname + window.location.search);
       } else {
-        document.getElementById(id)?.scrollIntoView({ behavior, block: "start" });
+        section?.scrollIntoView({ behavior, block: "start" });
         history.replaceState(null, "", `#${id}`);
       }
 
       // Move focus to the section for keyboard and screen-reader users without
       // causing a second scroll jump.
-      const section = document.getElementById(id);
       section?.focus({ preventScroll: true });
     },
     [reducedMotion],
@@ -162,18 +163,20 @@ export function ScrollWorldExperience({
       <div id="world-vignette" aria-hidden="true" />
       <div id="world-grain" aria-hidden="true" />
 
-      <ScrollWorldCanvas
-        progressSinkRef={worldProgressRef}
-        latestProgressRef={latestProgressRef}
-        enabled={!reducedMotion}
-      />
+      {motionPreference === false ? (
+        <ScrollWorldCanvas
+          progressSinkRef={worldProgressRef}
+          latestProgressRef={latestProgressRef}
+          onUnavailable={setSceneFailed}
+        />
+      ) : null}
 
       <div className="world-page relative z-10">
         <WorldNav
           activeChapter={activeChapter}
           onNavigate={navigateToChapter}
           cityView={cityView}
-          onCityViewChange={reducedMotion ? undefined : setCityView}
+          onCityViewChange={hasCity ? setCityView : undefined}
         />
         <WorldChapterRail
           activeChapter={activeChapter}
@@ -195,7 +198,11 @@ export function ScrollWorldExperience({
             {/* The header button has no room for its label on phones. */}
             <button
               type="button"
-              onClick={() => setCityView(false)}
+              onClick={() => {
+                // This button is about to go: put focus back on the content.
+                flushSync(() => setCityView(false));
+                document.getElementById(worldChapters[activeChapter].id)?.focus({ preventScroll: true });
+              }}
               className="btn-primary world-focus md:hidden"
             >
               Show CV

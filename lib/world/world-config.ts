@@ -20,7 +20,3 @@ export const worldConfig = {
   quality: worldQuality,
   buildWorld: buildExecutivePresenceWorld,
 } as const;
-
-export function getChapterIndex(id: string): number {
-  return worldChapters.findIndex((chapter) => chapter.id === id);
-}

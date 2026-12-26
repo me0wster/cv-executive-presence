@@ -11,13 +11,14 @@ interface ScrollWorldCanvasProps {
     ((progress: ScrollProgressState) => void) | null
   >;
   latestProgressRef: React.MutableRefObject<ScrollProgressState | null>;
-  enabled: boolean;
+  /** Called if the 3D scene cannot start (no WebGL, say). */
+  onUnavailable: (unavailable: true) => void;
 }
 
 export function ScrollWorldCanvas({
   progressSinkRef,
   latestProgressRef,
-  enabled,
+  onUnavailable,
 }: ScrollWorldCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const runtimeRef = useRef<ReturnType<typeof createWorldRuntime> | null>(null);
@@ -32,12 +33,20 @@ export function ScrollWorldCanvas({
   }, [theme]);
 
   useEffect(() => {
-    if (!enabled || !canvasRef.current) return;
+    if (!canvasRef.current) return;
 
-    const runtime = createWorldRuntime({
-      canvas: canvasRef.current,
-      colors: getSceneColors(getTheme(themeRef.current)),
-    });
+    let runtime: ReturnType<typeof createWorldRuntime>;
+    try {
+      runtime = createWorldRuntime({
+        canvas: canvasRef.current,
+        colors: getSceneColors(getTheme(themeRef.current)),
+      });
+    } catch (error) {
+      // The city is decoration: without it the CV still has to work.
+      console.warn("The 3D city could not start", error);
+      onUnavailable(true);
+      return;
+    }
     runtimeRef.current = runtime;
     progressSinkRef.current = (progress) => runtime.update(progress);
     if (latestProgressRef.current) {
@@ -67,9 +76,7 @@ export function ScrollWorldCanvas({
       runtime.dispose();
       runtimeRef.current = null;
     };
-  }, [enabled, latestProgressRef, progressSinkRef]);
-
-  if (!enabled) return null;
+  }, [latestProgressRef, progressSinkRef, onUnavailable]);
 
   return (
     <canvas

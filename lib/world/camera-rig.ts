@@ -57,18 +57,25 @@ export function createCameraRig(options: CameraRigOptions): CameraRig {
   const { camera, waypoints } = options;
   const isMobile = options.isMobile ?? (() => window.innerWidth < 768);
 
-  const positions = waypoints.map(
-    (waypoint) => resolveWaypoint(waypoint, isMobile()).position
-  );
-  const targets = waypoints.map(
-    (waypoint) => resolveWaypoint(waypoint, isMobile()).target
-  );
+  let views: ReturnType<typeof resolveWaypoint>[] = [];
+  let curveP = new THREE.CatmullRomCurve3();
+  let curveT = new THREE.CatmullRomCurve3();
+  let builtForMobile: boolean | null = null;
 
-  const curveP = new THREE.CatmullRomCurve3(positions, false, "catmullrom", 0.42);
-  const curveT = new THREE.CatmullRomCurve3(targets, false, "catmullrom", 0.42);
+  // Rebuilt when the width crosses the phone breakpoint (a rotated phone, say),
+  // so the path and the field of view always come from the same set.
+  function build() {
+    const mobile = isMobile();
+    if (mobile === builtForMobile) return;
+    builtForMobile = mobile;
+    views = waypoints.map((waypoint) => resolveWaypoint(waypoint, mobile));
+    curveP = new THREE.CatmullRomCurve3(views.map((v) => v.position), false, "catmullrom", 0.42);
+    curveT = new THREE.CatmullRomCurve3(views.map((v) => v.target), false, "catmullrom", 0.42);
+  }
 
   return {
     apply(progress: number, pointer = { x: 0, y: 0 }) {
+      build();
       const last = waypoints.length - 1;
       const u = clamp(progress / last, 0, 1);
       curveP.getPoint(u, _position);
@@ -76,9 +83,7 @@ export function createCameraRig(options: CameraRigOptions): CameraRig {
 
       const index = clamp(Math.floor(progress), 0, last - 1);
       const local = clamp(progress - index, 0, 1);
-      const current = resolveWaypoint(waypoints[index], isMobile());
-      const next = resolveWaypoint(waypoints[index + 1], isMobile());
-      let fov = lerp(current.fov, next.fov, local);
+      let fov = lerp(views[index].fov, views[index + 1].fov, local);
       fov = fitAspect(_position, _target, fov);
 
       const parallax = 1 - clamp(progress / 1.6, 0, 1) * 0.55;

@@ -340,6 +340,8 @@ export function buildThemeCss(): string {
   return themes
     .map(
       (theme) =>
+        // The first rule tints the page behind the app (seen when overscrolling).
+        `:root[data-theme="${theme.id}"]{--background:${theme.ink}}\n` +
         `:root[data-theme="${theme.id}"] .scroll-world-root{${themeVariables(theme)}}`,
     )
     .join("\n");

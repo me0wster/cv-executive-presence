@@ -129,7 +129,15 @@ export function createSky(colors: SceneColors, renderer?: THREE.WebGLRenderer) {
      * not stall the page.
      */
     async precompile() {
-      await renderer?.compileAsync(bakeScene, new THREE.PerspectiveCamera());
+      if (!renderer) return;
+      // The bake draws into a render target, which needs a different variant of
+      // the shader from drawing to the screen, so compile with one bound.
+      const target = new THREE.WebGLRenderTarget(1, 1);
+      renderer.setRenderTarget(target);
+      const compiled = renderer.compileAsync(bakeScene, new THREE.PerspectiveCamera());
+      renderer.setRenderTarget(null);
+      await compiled;
+      target.dispose();
     },
     /** Re-bakes and returns the environment map (null without a renderer). */
     bake,

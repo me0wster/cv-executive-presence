@@ -127,6 +127,17 @@
     @apply font-serif text-4xl sm:text-5xl lg:text-6xl italic text-foreground mb-4;
   }
 
+  /* Hero chapter index: in this layer so its hover utilities can override. */
+  .world-num {
+    color: var(--world-bone);
+  }
+  .world-chip b {
+    color: var(--world-muted);
+  }
+  .world-chip-title {
+    color: var(--world-bone-dim);
+  }
+
   /* Drop Cap */
   .drop-cap::first-letter {
     @apply font-serif text-6xl float-left mr-3 mt-1 leading-none text-accent-cta;
@@ -261,7 +272,8 @@ html.scroll-world-active {
 .world-content-surface {
   position: relative;
   isolation: isolate;
-  overflow: hidden;
+  /* clip, not hidden: hidden would stop position: sticky working inside. */
+  overflow: clip;
   border-radius: 16px;
   /* Opaque enough to read over the full-strength city behind. */
   background: linear-gradient(
@@ -271,7 +283,6 @@ html.scroll-world-active {
     color-mix(in srgb, var(--world-ink) 88%, transparent) 100%
   );
   backdrop-filter: blur(24px) saturate(1.05);
-  -webkit-backdrop-filter: blur(24px) saturate(1.05);
   border: 1px solid rgba(255, 255, 255, 0.5);
   box-shadow:
     0 12px 40px color-mix(in srgb, var(--world-bone) 4.5%, transparent),
@@ -345,7 +356,6 @@ html.scroll-world-active {
     0 34px 70px -34px color-mix(in srgb, var(--world-block-to) 75%, transparent),
     inset 0 1px 0 color-mix(in srgb, var(--world-block-accent) 30%, transparent);
   backdrop-filter: none;
-  -webkit-backdrop-filter: none;
 }
 
 /* Warm light falling across the top-left corner. */
@@ -378,14 +388,6 @@ html.scroll-world-active {
 .scroll-world-root .world-sec {
   position: relative;
   isolation: isolate;
-}
-
-.scroll-world-root .text-foreground {
-  color: var(--foreground);
-}
-
-.scroll-world-root .text-muted-foreground {
-  color: var(--muted-foreground);
 }
 
 .world-nav {
@@ -431,14 +433,12 @@ html.scroll-world-active {
   border-radius: 14px;
   background: color-mix(in srgb, var(--world-ink) 90%, transparent);
   backdrop-filter: blur(16px) saturate(1.05);
-  -webkit-backdrop-filter: blur(16px) saturate(1.05);
   box-shadow: 0 12px 32px -18px color-mix(in srgb, var(--world-bone) 30%, transparent);
 }
 
 .world-nav-stuck {
   background: color-mix(in srgb, var(--world-ink) 94%, transparent);
   backdrop-filter: blur(14px) saturate(1.05);
-  -webkit-backdrop-filter: blur(14px) saturate(1.05);
 }
 
 .world-scroll-cue {
@@ -488,7 +488,6 @@ html.scroll-world-active {
   font-weight: 500;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: var(--world-muted);
   margin-bottom: 6px;
 }
 
@@ -500,7 +499,6 @@ html.scroll-world-active {
   margin: 0;
   font-size: 12px;
   line-height: 1.5;
-  color: var(--world-bone-dim);
   max-width: 24ch;
 }
 
@@ -542,9 +540,8 @@ html.scroll-world-active {
 
 .world-num {
   font-size: clamp(26px, 2.5vw, 36px);
-  font-weight: 300;
+  font-weight: 400;
   letter-spacing: -0.02em;
-  color: var(--world-bone);
   font-variant-numeric: tabular-nums;
 }
 
@@ -632,6 +629,8 @@ html.scroll-world-active {
   min-height: 36px;
   border: 1px solid color-mix(in oklch, var(--world-accent) 45%, transparent);
   border-radius: 999px;
+  /* A backing, as this can sit straight on the sky. */
+  background: var(--world-raised);
   color: var(--world-accent);
   transition:
     background-color 0.2s ease,
@@ -696,7 +695,7 @@ html.scroll-world-active {
   border-radius: inherit;
 }
 
-.world-stretched-link:focus-visible {
+.scroll-world-root .world-stretched-link:focus-visible {
   outline: none;
 }
 
@@ -732,12 +731,11 @@ html.scroll-world-active {
   border-radius: 18px;
   background: color-mix(in srgb, var(--world-surface) 98%, transparent);
   backdrop-filter: blur(16px) saturate(1.05);
-  -webkit-backdrop-filter: blur(16px) saturate(1.05);
   box-shadow: 0 24px 50px -20px color-mix(in srgb, var(--world-bone) 35%, transparent);
   animation: fadeInDown 0.2s ease-out;
 }
 
-/* Smoothly cross-fade surfaces when the theme changes. */
+/* Ease borders, shadows and flat fills on theme change (gradients switch at once). */
 .world-content-surface,
 .world-card,
 .world-nav-stuck {

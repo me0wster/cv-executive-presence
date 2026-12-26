@@ -253,18 +253,26 @@ export async function buildCity({ data, colors, uniforms, isMobile, shadows = fa
   const streetMat = surface({ color: ASPHALT, roughness: 0.92 }, "street", "along");
   const waterMat = keep(createWaterMaterial(colors.water, uniforms));
 
-  const addGround = (outlines: Outline[], material: THREE.Material, y: number) => {
+  const addGround = (outlines: Outline[], material: THREE.Material, y: number, order = 0) => {
     if (outlines.length === 0) return;
     const shapes = outlines.map((outline) => new THREE.Shape(outline.map(([x, z]) => new THREE.Vector2(x, -z))));
     const mesh = new THREE.Mesh(keep(new THREE.ShapeGeometry(shapes).rotateX(-Math.PI / 2)), material);
     mesh.position.y = y;
+    mesh.renderOrder = order;
     mesh.receiveShadow = shadows;
     group.add(mesh);
   };
-  addGround(data.manhattan, landMat, LAYER.land);
+  // Park outlines can reach out over the water (Hudson River Park takes in the
+  // river itself), so Manhattan's land is drawn first, marks the stencil buffer,
+  // and parks are only painted on those marks.
+  landMat.stencilWrite = parkMat.stencilWrite = true;
+  landMat.stencilRef = parkMat.stencilRef = 1;
+  landMat.stencilZPass = THREE.ReplaceStencilOp;
+  parkMat.stencilFunc = THREE.EqualStencilFunc;
+  addGround(data.manhattan, landMat, LAYER.land, -2);
   addGround(data.shores, shoreMat, LAYER.land);
   await nextTask();
-  addGround(data.parks, parkMat, LAYER.park);
+  addGround(data.parks, parkMat, LAYER.park, -1);
   addGround(data.water, waterMat, LAYER.water);
 
   {

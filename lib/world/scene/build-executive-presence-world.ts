@@ -192,7 +192,7 @@ export function buildExecutivePresenceWorld(
         // Without the city there is still the harbour and the sky.
         console.warn("The city could not be loaded", error);
       }
-      if (!renderer) return;
+      if (!renderer || disposed) return;
       scene.environment = sky.bake();
       // The environment map changes every material's shader, so compile
       // after baking.
