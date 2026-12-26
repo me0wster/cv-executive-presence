@@ -15,7 +15,8 @@ Package manager is pnpm. There is no test suite.
 
 ## Layout
 
-- `app/` – `layout.tsx` (fonts, metadata, `viewport`), `page.tsx` (renders `ScrollWorldExperience`), `globals.css` (all styling), `providers.tsx` (PostHog)
+- `app/` – `layout.tsx` (fonts, metadata, `viewport`), `page.tsx` (renders `ScrollWorldExperience`), `globals.css` (all styling)
+- `instrumentation-client.ts` – starts PostHog
 - `components/world/` – the whole UI
   - `ScrollWorldExperience.tsx` – page shell; owns scroll → active chapter, progress bar, navigation
   - `WorldChapterSections.tsx` – all six sections' markup
@@ -51,10 +52,6 @@ Package manager is pnpm. There is no test suite.
 - Honour `prefers-reduced-motion`: the canvas is not rendered and animations are disabled.
 - Keep `aria-hidden` on purely decorative elements, add `sr-only` text for links that open a new tab, and keep the `world-focus` focus style on interactive elements.
 - Visual changes: take screenshots at 1440×900 and 390×844 before and after. A Chromium build is in `~/Library/Caches/ms-playwright/`.
-
-## Spec-driven workflow (optional)
-
-`.claude/commands/speckit.*` and `.specify/` hold a GitHub spec-kit setup (`/speckit.specify`, `/speckit.plan`, …) with the `spec-driven-dev` agent in `.claude/agents/`. `.specify/memory/constitution.md` is **out of date**: it describes an earlier "CV-TUI" terminal/Catppuccin design that this site no longer follows. Update it with `/speckit.constitution` before relying on it.
 
 ## Environment
 

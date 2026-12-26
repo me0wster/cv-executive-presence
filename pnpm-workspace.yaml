@@ -1,14 +1,5 @@
 allowBuilds:
   core-js: false
-  sharp: false
-  posthog-js: false
-  skills: false
 permissions:
-  core-js:
-    skills: false
   posthog-js:
-    skills: false
-  sharp:
-    skills: false
-  skills:
     skills: false

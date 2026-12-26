@@ -3,18 +3,6 @@
 :root {
   --background: oklch(0.9791 0 0);
   --foreground: oklch(0.2727 0 0);
-  /* Accent CTA - Burgundy rgb(134, 27, 19) */
-  --accent-cta: oklch(0.38 0.14 25);
-  --accent-cta-foreground: oklch(0.98 0 0);
-  --muted: oklch(0.9551 0 0);
-  --muted-foreground: oklch(0.5555 0 0);
-  --border: oklch(0.9067 0 0);
-  --ring: oklch(0.8726 0.0291 84.5916);
-
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-serif:
-    var(--font-playfair), ui-serif, Georgia, Cambria, "Times New Roman", Times,
-    serif;
 }
 
 @theme inline {
@@ -24,19 +12,16 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent-cta: var(--accent-cta);
   --color-border: var(--border);
-  --color-ring: var(--ring);
 
-  --font-sans: var(--font-sans);
-  --font-serif: var(--font-serif);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif:
+    var(--font-playfair), ui-serif, Georgia, Cambria, "Times New Roman", Times,
+    serif;
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
-  }
-
-  html {
-    scroll-behavior: smooth;
+    @apply border-border;
   }
 
   body {
@@ -53,10 +38,6 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    html {
-      scroll-behavior: auto;
-    }
-
     *,
     *::before,
     *::after {
@@ -110,32 +91,8 @@
 }
 
 /* Executive Scroll World */
-html.scroll-world-active {
-  scroll-behavior: auto;
-}
-
 .scroll-world-root {
-  /*
-   * Theme tokens. These are the "Classic" defaults; every theme (including
-   * Classic) is also emitted from lib/theme/themes.ts as
-   * :root[data-theme="…"] .scroll-world-root { … } and overrides these.
-   */
-  --world-ink: #fbefe6;
-  --world-surface: #fff8f2;
-  --world-bone: #2a2724;
-  --world-bone-dim: #5c5650;
-  --world-muted: #686059;
-  --world-accent: #861b13;
-  --world-accent-strong: #2a2724;
-  --world-accent-fg: #fafafa;
-  --world-gradient: linear-gradient(90deg, #e8dfd4, #b08a7a, #861b13, #2a2724);
-  /* Bold hero/contact panels (see .world-content-surface--bold). */
-  --world-block-from: #791811;
-  --world-block-to: #3d0c09;
-  --world-block-text: #fcfbfa;
-  --world-block-text-dim: #dfc9c7;
-  --world-block-accent: #f2b880;
-  --world-block-accent-fg: #3d0c09;
+  /* The theme's own colours (--world-ink and so on) come from lib/theme/themes.ts. */
 
   /* Derived from the tokens above, so they follow the active theme. */
   --world-line: color-mix(in srgb, var(--world-bone) 12%, transparent);
@@ -476,12 +433,6 @@ html.scroll-world-active {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .scroll-world-root {
-    background: var(--world-ink);
-  }
-}
-
 .scroll-world-root .world-sec:focus {
   outline: none;
 }
@@ -492,9 +443,7 @@ html.scroll-world-active {
 }
 
 /* Visible, consistent keyboard focus. */
-.world-focus:focus-visible,
-.scroll-world-root a:focus-visible,
-.scroll-world-root button:focus-visible {
+.world-focus:focus-visible {
   outline: 2px solid var(--world-accent);
   outline-offset: 3px;
 }
@@ -617,15 +566,6 @@ html.scroll-world-active {
   max-width: 70ch;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .world-progress,
-  .world-skip-link,
-  .world-mobile-menu {
-    transition: none;
-    animation: none;
-  }
-}
-
 /* Theme switcher popover. */
 .world-theme-panel {
   z-index: 60;
@@ -634,7 +574,6 @@ html.scroll-world-active {
   border: 1px solid var(--world-line);
   border-radius: 18px;
   background: color-mix(in srgb, var(--world-surface) 98%, transparent);
-  backdrop-filter: blur(16px) saturate(1.05);
   box-shadow: 0 24px 50px -20px color-mix(in srgb, var(--world-bone) 35%, transparent);
   animation: fadeInDown 0.2s ease-out;
 }
@@ -647,10 +586,4 @@ html.scroll-world-active {
     background 0.4s ease,
     border-color 0.4s ease,
     box-shadow 0.4s ease;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .world-theme-panel {
-    animation: none;
-  }
 }

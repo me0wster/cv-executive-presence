@@ -1,8 +1,6 @@
-import { buildExecutivePresenceWorld } from "@/lib/world/scene/build-executive-presence-world";
-import { worldChapters } from "@/lib/world/chapters";
 import type { QualityProfile } from "@/lib/world/types";
 
-const worldQuality = {
+export const worldQuality = {
   mobile: {
     dpr: 1,
     shadows: 0,
@@ -14,9 +12,3 @@ const worldQuality = {
     particles: 0.4,
   } satisfies QualityProfile,
 };
-
-export const worldConfig = {
-  chapters: worldChapters,
-  quality: worldQuality,
-  buildWorld: buildExecutivePresenceWorld,
-} as const;

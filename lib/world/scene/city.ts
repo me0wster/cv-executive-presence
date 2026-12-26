@@ -11,6 +11,7 @@ import {
 import { createFacadeMaterial, type WindowUniforms } from "@/lib/world/scene/facade";
 import { buildLandmarks } from "@/lib/world/scene/landmarks";
 import { createWaterMaterial } from "@/lib/world/scene/water";
+import { flightCurve } from "@/lib/world/camera-rig";
 import { worldChapters } from "@/lib/world/chapters";
 
 /*
@@ -61,16 +62,18 @@ function createRandom(seed: number) {
 /** Lets the page breathe during the build: a long task would freeze it. */
 const nextTask = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
-/** The camera's flight path (desktop and mobile), as the camera rig flies it. */
+/**
+ * The camera's flight path, desktop and mobile. Narrow screens also sit up to
+ * 8.2 units further back than this (see fitAspect in camera-rig.ts).
+ */
 function createFlightPath() {
   const buckets = new Map<number, THREE.Vector3[]>();
   const paths = [
-    worldChapters.map((c) => new THREE.Vector3(...c.camera.position)),
-    worldChapters.map((c) => new THREE.Vector3(...(c.camera.mobile ?? c.camera).position)),
+    worldChapters.map((c) => c.camera.position),
+    worldChapters.map((c) => (c.camera.mobile ?? c.camera).position),
   ];
   for (const points of paths) {
-    const curve = new THREE.CatmullRomCurve3(points, false, "catmullrom", 0.42);
-    for (const p of curve.getSpacedPoints(900)) {
+    for (const p of flightCurve(points).getSpacedPoints(900)) {
       const key = Math.round(p.z);
       const list = buckets.get(key) ?? [];
       list.push(p);
@@ -104,7 +107,7 @@ interface CityOptions {
   uniforms: WorldUniforms;
   isMobile: boolean;
   /** Cast and receive the sun's shadows. */
-  shadows?: boolean;
+  shadows: boolean;
 }
 
 export interface City {
@@ -117,7 +120,7 @@ export interface City {
 
 const UP = new THREE.Vector3(0, 1, 0);
 
-export async function buildCity({ data, colors, uniforms, isMobile, shadows = false }: CityOptions): Promise<City> {
+export async function buildCity({ data, colors, uniforms, isMobile, shadows }: CityOptions): Promise<City> {
   const group = new THREE.Group();
   const disposables: Array<{ dispose: () => void }> = [];
   const keep = <T extends { dispose: () => void }>(item: T) => {
@@ -185,7 +188,6 @@ export async function buildCity({ data, colors, uniforms, isMobile, shadows = fa
       const info = new Float32Array(items.length * 4);
       const shade = new Float32Array(items.length);
       const mesh = new THREE.InstancedMesh(geometry, facade, items.length);
-      const bounds = new THREE.Box3();
       items.forEach((i, n) => {
         const kind = KINDS[boxes.kind[i]];
         const base = boxes.bottom[i];
@@ -193,9 +195,6 @@ export async function buildCity({ data, colors, uniforms, isMobile, shadows = fa
           n,
           compose(boxes.x[i], LAYER.land + base, boxes.z[i], boxes.turn[i], boxes.w[i], tops[i] - base, boxes.d[i])
         );
-        const reach = Math.max(boxes.w[i], boxes.d[i]);
-        bounds.expandByPoint(position.set(boxes.x[i] - reach, 0, boxes.z[i] - reach));
-        bounds.expandByPoint(position.set(boxes.x[i] + reach, tops[i], boxes.z[i] + reach));
         // Neighbours of the same material differ a little.
         shade[n] = 0.88 + random() * 0.24;
         info[n * 4] = (shore ? 0.35 : 1) * GLOW[kind] * (0.6 + random() * 0.4);
@@ -204,8 +203,8 @@ export async function buildCity({ data, colors, uniforms, isMobile, shadows = fa
         info[n * 4 + 3] = boxes.taper[i];
       });
       geometry.setAttribute("aCityInfo", new THREE.InstancedBufferAttribute(info, 4));
-      mesh.boundingBox = bounds;
-      mesh.boundingSphere = bounds.getBoundingSphere(new THREE.Sphere());
+      // Lets off-screen blocks be culled.
+      mesh.computeBoundingSphere();
       mesh.castShadow = shadows && !shore;
       mesh.receiveShadow = shadows;
       mesh.customDepthMaterial = depthBoxes;
@@ -242,6 +241,7 @@ export async function buildCity({ data, colors, uniforms, isMobile, shadows = fa
     },
     shadows
   );
+  landmarks.group.position.y = LAYER.land;
   group.add(landmarks.group);
   keep(landmarks);
 
@@ -414,8 +414,6 @@ export async function buildCity({ data, colors, uniforms, isMobile, shadows = fa
     waterMat.color.set(next.water);
     windows.uCityWindow.value.set(next.windows);
   }
-
-  setColors(colors);
 
   return {
     group,

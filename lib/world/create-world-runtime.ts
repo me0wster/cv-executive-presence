@@ -1,9 +1,11 @@
 import * as THREE from "three";
 import type { SceneColors } from "@/lib/theme/themes";
 import { createCameraRig } from "@/lib/world/camera-rig";
+import { worldChapters } from "@/lib/world/chapters";
 import { damp } from "@/lib/world/math";
 import { interpolateWorldState } from "@/lib/world/world-state";
-import { worldConfig } from "@/lib/world/world-config";
+import { buildExecutivePresenceWorld } from "@/lib/world/scene/build-executive-presence-world";
+import { worldQuality } from "@/lib/world/world-config";
 import type { ScrollProgressState, WorldRuntimeHandles } from "@/lib/world/types";
 
 interface CreateWorldRuntimeOptions {
@@ -20,8 +22,6 @@ const RISE_MS = 4000;
 export function createWorldRuntime(
   options: CreateWorldRuntimeOptions
 ): WorldRuntimeHandles {
-  const { chapters, quality: qualityConfig, buildWorld } = worldConfig;
-
   let running = true;
   let clock = 0;
   let lastTime = 0;
@@ -33,14 +33,10 @@ export function createWorldRuntime(
   let colors = options.colors;
   /** The scroll position the camera was last drawn at. */
   let drawnSmooth = 0;
-  let progress: ScrollProgressState = {
-    smooth: 0,
-    smoothIndex: 0,
-    smoothNext: 0,
-  };
+  let progress: ScrollProgressState = { smooth: 0 };
 
   const isMobile = () => window.innerWidth < 768;
-  const quality = isMobile() ? qualityConfig.mobile : qualityConfig.desktop;
+  const quality = isMobile() ? worldQuality.mobile : worldQuality.desktop;
   const shadowsEnabled = quality.shadows > 0;
 
   const renderer = new THREE.WebGLRenderer({
@@ -52,8 +48,8 @@ export function createWorldRuntime(
   renderer.shadowMap.enabled = shadowsEnabled;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(chapters[0].camera.fov, 1, 0.35, 620);
-  const world = buildWorld(scene, {
+  const camera = new THREE.PerspectiveCamera(worldChapters[0].camera.fov, 1, 0.35, 620);
+  const world = buildExecutivePresenceWorld(scene, {
     particleScale: quality.particles,
     colors: options.colors,
     isMobile: isMobile(),
@@ -62,7 +58,7 @@ export function createWorldRuntime(
   });
   const cameraRig = createCameraRig({
     camera,
-    waypoints: chapters.map((chapter) => chapter.camera),
+    waypoints: worldChapters.map((chapter) => chapter.camera),
     isMobile,
   });
 
@@ -122,7 +118,7 @@ export function createWorldRuntime(
   }
 
   function applyWorldState() {
-    const state = interpolateWorldState(chapters, progress.smooth);
+    const state = interpolateWorldState(worldChapters, progress.smooth);
     world.setHaze(state.fog);
     world.setWindowGlow(state.windows);
     // A strong low sun against a cool, softer sky fill: golden-hour contrast.
@@ -238,8 +234,9 @@ export function createWorldRuntime(
   applySize();
   world
     .prepare(camera)
-    .catch(() => {
-      // A failed precompile only means the first frame compiles instead.
+    .catch((error) => {
+      // Draw whatever did get built, even if preparing it failed part way.
+      console.warn("The scene could not be fully prepared", error);
     })
     .then(() => {
       if (!running) return;
@@ -257,15 +254,10 @@ export function createWorldRuntime(
   return {
     resize,
     update(nextProgress: ScrollProgressState) {
-      const smoothChanged =
-        // Against what is on screen, not the last value received: slow scrolling
-        // moves in steps smaller than the threshold.
-        Math.abs(nextProgress.smooth - drawnSmooth) > SMOOTH_EPS;
-      const indexChanged =
-        nextProgress.smoothIndex !== progress.smoothIndex ||
-        nextProgress.smoothNext !== progress.smoothNext;
       progress = nextProgress;
-      if (smoothChanged || indexChanged) wake();
+      // Against what is on screen, not the last value received: slow scrolling
+      // moves in steps smaller than the threshold.
+      if (Math.abs(progress.smooth - drawnSmooth) > SMOOTH_EPS) wake();
     },
     setColors(next: SceneColors) {
       colors = next;

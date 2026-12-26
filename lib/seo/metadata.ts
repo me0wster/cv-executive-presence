@@ -12,7 +12,6 @@ export const siteName = `${personInfo.firstName} ${personInfo.lastName}`;
 export const siteDescription =
   "Engineering leader with 10+ years in DevOps, platform engineering, and developer experience. Architecting AI-powered platforms and leading cross-functional teams.";
 
-const title = `${siteName} | ${personInfo.title}`;
 const ogImage = {
   url: "/og-image.png",
   width: 1200,
@@ -22,7 +21,7 @@ const ogImage = {
 
 export const siteMetadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title,
+  title: `${siteName} | ${personInfo.title}`,
   description: siteDescription,
   icons: {
     icon: "/favicon.svg",
@@ -30,19 +29,12 @@ export const siteMetadata: Metadata = {
   alternates: {
     canonical: "/",
   },
+  // Next fills in the title and description of these, and the Twitter card.
   openGraph: {
-    title,
-    description: siteDescription,
     url: "/",
     siteName,
     type: "website",
     locale: "en_US",
-    images: [ogImage],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title,
-    description: siteDescription,
     images: [ogImage],
   },
 };

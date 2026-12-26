@@ -30,7 +30,6 @@ export const experienceEntries: ExperienceEntry[] = [
       "TypeScript",
       "Vault",
     ],
-    order: 1,
   },
   {
     company: "Adaptavist",
@@ -58,7 +57,6 @@ export const experienceEntries: ExperienceEntry[] = [
       "Kubernetes",
       "Terraform",
     ],
-    order: 2,
   },
   {
     company: "ConnectAll",
@@ -80,6 +78,5 @@ export const experienceEntries: ExperienceEntry[] = [
       "Kubernetes",
       "Terraform",
     ],
-    order: 3,
   },
 ];

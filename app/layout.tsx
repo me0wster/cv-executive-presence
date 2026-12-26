@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import { Playfair_Display, Inter } from "next/font/google";
 import type React from "react";
 
-import { PHProvider } from "./providers";
 import { siteMetadata } from "@/lib/seo/metadata";
 import {
   DEFAULT_THEME,
@@ -17,7 +16,6 @@ const playfair = Playfair_Display({
   subsets: ["latin"],
   display: "swap",
   variable: "--font-playfair",
-  weight: ["400", "500", "600", "700"],
   style: ["normal", "italic"],
 });
 
@@ -25,7 +23,6 @@ const inter = Inter({
   subsets: ["latin"],
   display: "swap",
   variable: "--font-inter",
-  weight: ["400", "500", "600", "700"],
 });
 
 export const metadata: Metadata = siteMetadata;
@@ -54,9 +51,7 @@ export default function RootLayout({
         <style dangerouslySetInnerHTML={{ __html: buildThemeCss() }} />
       </head>
       <body className="font-sans antialiased">
-        <PHProvider>
-          {children}
-        </PHProvider>
+        {children}
       </body>
     </html>
   );

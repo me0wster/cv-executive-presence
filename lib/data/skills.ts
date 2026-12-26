@@ -15,7 +15,6 @@ export const skillCategories: SkillCategory[] = [
       { name: "OpenTelemetry", proficiency: "proficient" },
       { name: "Terraform/Tofu", proficiency: "expert" },
     ],
-    order: 1,
   },
   {
     id: "cloud",
@@ -25,7 +24,6 @@ export const skillCategories: SkillCategory[] = [
       { name: "GCP", proficiency: "proficient" },
       { name: "Azure", proficiency: "familiar" },
     ],
-    order: 2,
   },
   {
     id: "languages",
@@ -40,7 +38,6 @@ export const skillCategories: SkillCategory[] = [
       { name: "React", proficiency: "proficient" },
       { name: "TypeScript", proficiency: "proficient" },
     ],
-    order: 3,
   },
   {
     id: "ai-ml",
@@ -58,7 +55,6 @@ export const skillCategories: SkillCategory[] = [
       { name: "RAG", proficiency: "proficient" },
       { name: "Vector Databases", proficiency: "proficient" },
     ],
-    order: 4,
   },
   {
     id: "practices",
@@ -72,7 +68,6 @@ export const skillCategories: SkillCategory[] = [
       { name: "Agile/Scrum", proficiency: "expert" },
       { name: "System Design", proficiency: "expert" },
     ],
-    order: 5,
   },
   {
     id: "certifications",
@@ -83,6 +78,5 @@ export const skillCategories: SkillCategory[] = [
       { name: "GitLab Professional Services Engineer" },
       { name: "AWS Solutions Architect Associate" },
     ],
-    order: 6,
   },
 ];

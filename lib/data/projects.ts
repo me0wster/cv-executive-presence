@@ -1,6 +1,6 @@
 import type { ProjectEntry } from "@/lib/types";
 
-const projectEntries: ProjectEntry[] = [
+export const projectEntries: ProjectEntry[] = [
   {
     id: "developer-portal",
     title: "Developer Portal",
@@ -15,8 +15,6 @@ const projectEntries: ProjectEntry[] = [
       "PostgreSQL",
       "Kubernetes",
     ],
-    featured: true,
-    order: 1,
   },
   {
     id: "ai-code-assistant",
@@ -26,8 +24,6 @@ const projectEntries: ProjectEntry[] = [
     longDescription:
       "An AI-powered tool that provides intelligent code suggestions, automated code reviews, and documentation generation. Built with privacy-first approach using self-hosted models.",
     technologies: ["Python", "LangChain", "OpenAI", "FastAPI", "Redis"],
-    featured: true,
-    order: 2,
   },
   {
     id: "real-time-analytics-dashboard",
@@ -35,8 +31,6 @@ const projectEntries: ProjectEntry[] = [
     description:
       "High-performance dashboard for monitoring Developer and DORA metrics",
     technologies: ["React", "DevLake"],
-    featured: true,
-    order: 3,
   },
   {
     id: "ai-sdk-provider",
@@ -45,14 +39,5 @@ const projectEntries: ProjectEntry[] = [
       "Building an LLM SDK Provider for ai-sdk to support IBM's Watsonx AI models.",
     technologies: ["TypeScript", "ai-sdk"],
     sourceUrl: "https://github.com/me0wster/watsonx-ai-provider",
-    sourceType: "github",
-    featured: true,
-    order: 4,
   },
 ];
-
-export function getFeaturedProjects(): ProjectEntry[] {
-  return projectEntries
-    .filter((project) => project.featured)
-    .sort((a, b) => a.order - b.order);
-}

@@ -80,7 +80,8 @@ interface ThemeDefinition {
   /** Text on top of `accent` / `accentStrong`. */
   accentForeground: string;
   scene?: Partial<SceneColors>;
-  block?: Partial<BlockColors>;
+  /** Highlight on the bold panels; the second stop if not set. */
+  blockAccent?: string;
 }
 
 export const DEFAULT_THEME: ThemeId = "classic";
@@ -117,7 +118,7 @@ export const themes: ThemeDefinition[] = [
       foliage: "#4B6838",
       windows: "#FFB25E",
     },
-    block: { accent: "#F2B880" },
+    blockAccent: "#F2B880",
   },
   {
     id: "cherry-cola",
@@ -256,23 +257,23 @@ function ensureContrast(color: string, bg: string, towards: string, ratio = 4.5)
  */
 export function getBlockColors(theme: ThemeDefinition): BlockColors {
   const [s0, s1] = theme.stops;
-  const accentBase = theme.block?.accent ?? s1;
+  const accentBase = theme.blockAccent ?? s1;
   // Darken the accent until white reads comfortably (8:1) on the panel's
   // lightest point; light accents (sand, matcha) need more than deep ones.
-  let from = theme.block?.from ?? mix(theme.accent, "#000000", 0.1);
-  for (let darken = 0.14; !theme.block?.from && darken < 0.8; darken += 0.04) {
+  let from = mix(theme.accent, "#000000", 0.1);
+  for (let darken = 0.14; darken < 0.8; darken += 0.04) {
     if (contrast("#FFFFFF", mix(from, accentBase, 0.16)) >= 8) break;
     from = mix(theme.accent, "#000000", darken);
   }
-  const to = theme.block?.to ?? mix(from, "#000000", 0.5);
+  const to = mix(from, "#000000", 0.5);
   // The highlight is tinted with the accent itself, so settle the accent
   // first (lightening it lightens the panel too, hence the second pass).
   const firstPass = ensureContrast(accentBase, mix(from, accentBase, 0.16), "#FFFFFF");
   const accent = ensureContrast(firstPass, mix(from, firstPass, 0.16), "#FFFFFF");
   const lightest = mix(from, accent, 0.16);
-  const text = ensureContrast(theme.block?.text ?? mix("#FFFFFF", s0, 0.5), lightest, "#FFFFFF", 7);
-  const textDim = ensureContrast(theme.block?.textDim ?? mix(text, from, 0.22), lightest, text);
-  const accentForeground = ensureContrast(theme.block?.accentForeground ?? to, accent, "#000000");
+  const text = ensureContrast(mix("#FFFFFF", s0, 0.5), lightest, "#FFFFFF", 7);
+  const textDim = ensureContrast(mix(text, from, 0.22), lightest, text);
+  const accentForeground = ensureContrast(to, accent, "#000000");
   return { from, to, text, textDim, accent, accentForeground };
 }
 
@@ -323,8 +324,8 @@ function themeVariables(theme: ThemeDefinition): string {
 }
 
 /**
- * Per-theme CSS variables, scoped so they override the defaults declared on
- * `.scroll-world-root` in globals.css.
+ * Per-theme CSS variables, on `.scroll-world-root`; globals.css derives the
+ * rest of its tokens from them.
  */
 export function buildThemeCss(): string {
   return themes
