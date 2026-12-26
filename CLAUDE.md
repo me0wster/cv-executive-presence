@@ -52,10 +52,6 @@ Package manager is pnpm. There is no test suite.
 - Keep `aria-hidden` on purely decorative elements, add `sr-only` text for links that open a new tab, and keep the `world-focus` focus style on interactive elements.
 - Visual changes: take screenshots at 1440×900 and 390×844 before and after. A Chromium build is in `~/Library/Caches/ms-playwright/`.
 
-## Spec-driven workflow (optional)
-
-`.claude/commands/speckit.*` and `.specify/` hold a GitHub spec-kit setup (`/speckit.specify`, `/speckit.plan`, …) with the `spec-driven-dev` agent in `.claude/agents/`. `.specify/memory/constitution.md` is **out of date**: it describes an earlier "CV-TUI" terminal/Catppuccin design that this site no longer follows. Update it with `/speckit.constitution` before relying on it.
-
 ## Environment
 
 Copy `.env.example` to `.env.local`. `NEXT_PUBLIC_POSTHOG_KEY` is optional; analytics is skipped when it is unset.
